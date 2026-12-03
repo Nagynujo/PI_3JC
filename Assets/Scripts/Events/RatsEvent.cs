@@ -50,8 +50,13 @@ public class RatsEvent : GameEventBase
     public GameObject disperseVfx;
     public float disperseDuration = 0.6f;
 
+    [Header("Encerramento")]
+    [Tooltip("0 = só termina com a poção Poison. Valor > 0 = termina sozinho após esse tempo (segundos).")]
+    public float autoEndAfter = 20f;
+
     private readonly List<RatAgent> rats = new List<RatAgent>();
     private PlayerPushReceiver receiver;
+    private Coroutine autoEndRoutine;
 
     public Vector3 RoomCenter => roomCenterRef != null ? roomCenterRef.position : transform.position;
 
@@ -105,6 +110,15 @@ public class RatsEvent : GameEventBase
             cloudTarget.transform.position = RoomCenter;
             cloudTarget.SetActive(true);
         }
+
+        if (autoEndAfter > 0f) autoEndRoutine = StartCoroutine(AutoEnd());
+    }
+
+    private IEnumerator AutoEnd()
+    {
+        yield return new WaitForSeconds(autoEndAfter);
+        autoEndRoutine = null;
+        Resolve();
     }
 
     private void SpawnRat(int i)
@@ -113,7 +127,7 @@ public class RatsEvent : GameEventBase
             ? spawnPoints[i % spawnPoints.Length].position
             : RoomCenter + new Vector3(Mathf.Cos(i), 0f, Mathf.Sin(i)) * roomRadius;
         basePos += new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-0.5f, 0.5f));
-        if (NavMesh.SamplePosition(basePos, out var hit, 3f, NavMesh.AllAreas)) basePos = hit.position;
+        if (NavMesh.SamplePosition(basePos, out var hit, 10f, NavMesh.AllAreas)) basePos = hit.position;
 
         var rat = Instantiate(ratPrefab, basePos, Quaternion.identity);
         rat.GetComponent<NavMeshAgent>().Warp(basePos);
@@ -132,6 +146,7 @@ public class RatsEvent : GameEventBase
 
     protected override IEnumerator OnResolving()
     {
+        if (autoEndRoutine != null) { StopCoroutine(autoEndRoutine); autoEndRoutine = null; }
         if (cloudTarget != null) cloudTarget.SetActive(false); // não aceita mais poção
         foreach (var r in rats) if (r != null) r.Disperse(disperseDuration, disperseVfx);
         yield return new WaitForSeconds(disperseDuration + 0.05f);
@@ -140,6 +155,7 @@ public class RatsEvent : GameEventBase
 
     protected override void OnForceEnded()
     {
+        if (autoEndRoutine != null) { StopCoroutine(autoEndRoutine); autoEndRoutine = null; }
         if (cloudTarget != null) cloudTarget.SetActive(false);
         foreach (var r in rats) if (r != null) Destroy(r.gameObject);
         rats.Clear();

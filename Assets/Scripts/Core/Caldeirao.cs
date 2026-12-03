@@ -108,6 +108,7 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
                 audioFervura.Begin();
             }
 
+            player.PlayActionAnimation(1.1f);
             Debug.Log("Começou a ferver...");
         }
         else

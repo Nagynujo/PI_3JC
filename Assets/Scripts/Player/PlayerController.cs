@@ -22,7 +22,13 @@ public class PlayerController : MonoBehaviour
     private MeshFilter handMeshFilter;
     private MeshRenderer handRenderer;
     private IInteractable currentInteractable;
+    private readonly System.Collections.Generic.List<(Collider col, IInteractable interactable)> nearbyInteractables = new();
     private Animator animator; // 1. Referência ao Animator
+    private BrunaMagicHandsVFX magicHandsVFX;
+    private static readonly int SpeedHash = Animator.StringToHash("Speed");
+    private static readonly int IsInteractingHash = Animator.StringToHash("IsInteracting");
+    private static readonly int IsHoldingHash = Animator.StringToHash("IsHolding");
+    private float actionAnimTimer;
 
     private InputAction moveAction;
     private InputAction interactAction;
@@ -33,6 +39,8 @@ public class PlayerController : MonoBehaviour
 
 
         animator = GetComponentInChildren<Animator>();
+        magicHandsVFX = GetComponent<BrunaMagicHandsVFX>();
+        if (magicHandsVFX == null) magicHandsVFX = gameObject.AddComponent<BrunaMagicHandsVFX>();
 
         handMeshFilter = handSlot.GetComponent<MeshFilter>();
         handRenderer = handSlot.GetComponent<MeshRenderer>();
@@ -63,6 +71,15 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (actionAnimTimer > 0f)
+        {
+            actionAnimTimer -= Time.deltaTime;
+            if (actionAnimTimer <= 0f)
+            {
+                SetInteractingAnimation(false);
+            }
+        }
+
         HandleMovement();
 
         if (interactAction.WasPressedThisFrame() && currentInteractable != null && !EventModifiers.IsParalyzed)
@@ -71,12 +88,26 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    public void SetInteractingAnimation(bool ativo)
+    {
+        if (!ativo) actionAnimTimer = 0f;
+        if (animator != null) animator.SetBool(IsInteractingHash, ativo);
+        if (magicHandsVFX != null) magicHandsVFX.SetAtivo(ativo);
+    }
+
+    public void PlayActionAnimation(float duracao)
+    {
+        actionAnimTimer = Mathf.Max(actionAnimTimer, duracao);
+        if (animator != null) animator.SetBool(IsInteractingHash, true);
+        if (magicHandsVFX != null) magicHandsVFX.SetAtivo(true);
+    }
+
     void HandleMovement()
     {
 
         if (EventModifiers.IsParalyzed)
         {
-            if (animator) { animator.SetFloat("Speed", 0f); animator.speed = 0f; }
+            if (animator) { animator.SetFloat(SpeedHash, 0f); animator.speed = 0f; }
             if (audioPassos != null) audioPassos.SetWalking(false);
             return;
         }
@@ -88,7 +119,7 @@ public class PlayerController : MonoBehaviour
 
         if (animator != null)
         {
-            animator.SetFloat("Speed", inputMagnitude);
+            animator.SetFloat(SpeedHash, inputMagnitude);
             // Evento Iced: animação mais lenta também (1 = normal; sem evento nada muda)
             animator.speed = EventModifiers.MoveSpeedMultiplier;
         }
@@ -115,6 +146,7 @@ public class PlayerController : MonoBehaviour
         handMeshFilter.mesh = ingredient.GetIngredientMesh();
         handRenderer.material = ingredient.GetIngredientMaterial();
         ingredient.gameObject.SetActive(false);
+        if (animator != null) animator.SetBool(IsHoldingHash, true);
     }
 
     public void RefreshHeldVisual()
@@ -133,6 +165,7 @@ public class PlayerController : MonoBehaviour
         if (released != null)
             released.gameObject.SetActive(true);
 
+        if (animator != null) animator.SetBool(IsHoldingHash, false);
         return released;
     }
 
@@ -144,17 +177,39 @@ public class PlayerController : MonoBehaviour
         }
         HeldIngredient = null;
         handMeshFilter.mesh = null;
+        if (animator != null) animator.SetBool(IsHoldingHash, false);
     }
 
-    void OnTriggerStay(Collider other)
+    void OnTriggerEnter(Collider other)
     {
         IInteractable interactable = other.GetComponent<IInteractable>();
-        if (interactable != null) currentInteractable = interactable;
+        if (interactable == null) return;
+
+        for (int i = 0; i < nearbyInteractables.Count; i++)
+        {
+            if (nearbyInteractables[i].col == other)
+            {
+                currentInteractable = interactable;
+                return;
+            }
+        }
+
+        nearbyInteractables.Add((other, interactable));
+        currentInteractable = interactable;
     }
 
     void OnTriggerExit(Collider other)
     {
-        IInteractable interactable = other.GetComponent<IInteractable>();
-        if (interactable == currentInteractable) currentInteractable = null;
+        for (int i = nearbyInteractables.Count - 1; i >= 0; i--)
+        {
+            if (nearbyInteractables[i].col == other || nearbyInteractables[i].col == null)
+            {
+                nearbyInteractables.RemoveAt(i);
+            }
+        }
+
+        currentInteractable = nearbyInteractables.Count > 0
+            ? nearbyInteractables[nearbyInteractables.Count - 1].interactable
+            : null;
     }
 }

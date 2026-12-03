@@ -8,7 +8,9 @@ public class GameManager : MonoBehaviour
     [Header("Configuração da fase")]
     [Tooltip("Identificador único dessa fase, usado pra salvar/ler as estrelas. Recomendo usar o mesmo nome da cena (ex: 'Fase1').")]
     public string idFase;
-    public float duracaoDaFase = 180f;
+    public float duracaoDaFase = 420f;
+    [Tooltip("Se ativo, o jogador ganha automaticamente assim que atingir a pontuação para 3 estrelas.")]
+    public bool vencerAoAtingir3Estrelas = true;
 
     [Header("Metas de estrelas (pontuação mínima)")]
     [Tooltip("Pontuação mínima pra ganhar 2 estrelas. Abaixo disso, 1 estrela.")]
@@ -33,9 +35,31 @@ public class GameManager : MonoBehaviour
         Instance = this;
     }
 
+    private ScoreManager scoreManager;
+
     void Start()
     {
         tempoRestante = duracaoDaFase;
+
+        if (ScoreManager.Instance != null)
+        {
+            scoreManager = ScoreManager.Instance;
+            scoreManager.OnPontuacaoAlterada += HandlePontuacaoAlterada;
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (scoreManager != null)
+            scoreManager.OnPontuacaoAlterada -= HandlePontuacaoAlterada;
+    }
+
+    private void HandlePontuacaoAlterada(int novaPontuacao)
+    {
+        if (vencerAoAtingir3Estrelas && !faseAcabou && novaPontuacao >= pontuacaoPara3Estrelas)
+        {
+            TerminarFase();
+        }
     }
 
     void Update()

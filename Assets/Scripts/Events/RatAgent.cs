@@ -14,12 +14,25 @@ public class RatAgent : MonoBehaviour
     [Tooltip("Objeto filho (ex.: ícone '!' ou brilho vermelho) ligado durante o aviso de investida.")]
     [SerializeField] private GameObject warningIndicator;
 
+    [Header("Rotação e Animação de Andar")]
+    [Tooltip("Velocidade de giro para olhar na direção do movimento.")]
+    [SerializeField] private float velocidadeRotacao = 15f;
+    [Tooltip("Ajuste em graus no eixo Y caso o focinho do modelo 3D não aponte para +Z (ex.: 90, -90, 180).")]
+    [SerializeField] private float offsetRotacaoModeloY = 0f;
+    [SerializeField] private float frequenciaPassos = 16f;
+    [SerializeField] private float alturaPuloPasso = 0.08f;
+    [SerializeField] private float anguloBalançoPasso = 10f;
+
     private NavMeshAgent agent;
     private RatsEvent owner;
     private Transform target;
     private PlayerPushReceiver receiver;
+    private Transform visual;
+    private Vector3 visualBasePos;
+    private Vector3 visualBaseScale;
+    private Quaternion visualBaseRot;
     private S state;
-    private float stateTimer, repathTimer, wanderTimer, stuckTimer;
+    private float stateTimer, repathTimer, wanderTimer, stuckTimer, walkPhase;
     private bool active;
 
     public void Init(RatsEvent ownerEvent, Transform player, PlayerPushReceiver pushReceiver)
@@ -27,6 +40,16 @@ public class RatAgent : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
         owner = ownerEvent; target = player; receiver = pushReceiver;
         agent.stoppingDistance = 0.4f;
+        agent.updateRotation = false;
+
+        if (visual == null && transform.childCount > 0)
+        {
+            visual = transform.GetChild(0);
+            visualBasePos = visual.localPosition;
+            visualBaseScale = visual.localScale;
+            visualBaseRot = visual.localRotation;
+        }
+
         if (warningIndicator != null) warningIndicator.SetActive(false);
         active = true;
         EnterChase();
@@ -69,6 +92,8 @@ public class RatAgent : MonoBehaviour
                 break;
         }
         UpdateStuck(dt);
+        if (state != S.Windup) FaceMovementDirection(dt);
+        UpdateWalkAnimation(dt);
     }
 
     private void EnterChase()
@@ -141,11 +166,58 @@ public class RatAgent : MonoBehaviour
         else stuckTimer = 0f;
     }
 
+    private void FaceMovementDirection(float dt)
+    {
+        Vector3 dir = Flat(agent.velocity);
+        if (dir.sqrMagnitude < 0.01f) dir = Flat(agent.desiredVelocity);
+        if (dir.sqrMagnitude < 0.01f) return;
+
+        Quaternion alvo = Quaternion.LookRotation(dir) * Quaternion.Euler(0f, offsetRotacaoModeloY, 0f);
+        transform.rotation = Quaternion.Slerp(transform.rotation, alvo, velocidadeRotacao * dt);
+    }
+
     private void FaceTarget(float dt)
     {
         Vector3 d = Flat(target.position - transform.position);
         if (d.sqrMagnitude < 0.001f) return;
-        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), 12f * dt);
+        Quaternion alvo = Quaternion.LookRotation(d) * Quaternion.Euler(0f, offsetRotacaoModeloY, 0f);
+        transform.rotation = Quaternion.Slerp(transform.rotation, alvo, velocidadeRotacao * dt);
+    }
+
+    private void UpdateWalkAnimation(float dt)
+    {
+        if (visual == null) return;
+
+        if (state == S.Windup)
+        {
+            // Abaixa e dá uma tremidinha antes da investida
+            float tremor = Mathf.Sin(Time.time * 45f) * 0.03f;
+            visual.localPosition = visualBasePos + new Vector3(tremor, -0.02f, 0f);
+            visual.localScale = Vector3.Scale(visualBaseScale, new Vector3(1.12f, 0.82f, 1.12f));
+            visual.localRotation = visualBaseRot;
+            return;
+        }
+
+        float vel = Flat(agent.velocity).magnitude;
+        if (vel > 0.15f)
+        {
+            float fatorVel = Mathf.Clamp(vel / Mathf.Max(0.1f, owner.chaseSpeed), 0.6f, 2.2f);
+            walkPhase += dt * frequenciaPassos * fatorVel;
+
+            float hop = Mathf.Abs(Mathf.Sin(walkPhase)) * alturaPuloPasso;
+            float waddle = Mathf.Sin(walkPhase) * anguloBalançoPasso;
+            float stretch = Mathf.Sin(walkPhase * 2f) * 0.08f;
+
+            visual.localPosition = visualBasePos + new Vector3(0f, hop, 0f);
+            visual.localScale = Vector3.Scale(visualBaseScale, new Vector3(1f - stretch * 0.5f, 1f + stretch, 1f - stretch * 0.5f));
+            visual.localRotation = visualBaseRot * Quaternion.Euler(0f, 0f, waddle);
+        }
+        else
+        {
+            visual.localPosition = Vector3.Lerp(visual.localPosition, visualBasePos, 10f * dt);
+            visual.localScale = Vector3.Lerp(visual.localScale, visualBaseScale, 10f * dt);
+            visual.localRotation = Quaternion.Slerp(visual.localRotation, visualBaseRot, 10f * dt);
+        }
     }
 
     /// <summary>Para o comportamento e encolhe o rato antes de removê-lo.</summary>

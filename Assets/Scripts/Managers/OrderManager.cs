@@ -15,6 +15,15 @@ public class OrderManager : MonoBehaviour
     };
 
     public int maxPedidosAtivos = 4;
+    [Header("Intervalo entre pedidos (progressivo)")]
+    [Tooltip("Se ativo, usa a progressão fixa de intervalos (26s -> 20s -> 17s -> 10s) em vez do aleatório Min/Max.")]
+    public bool usarIntervaloProgressivo = true;
+    [Tooltip("Tempo (segundos) até o 1º pedido aparecer no início da fase.")]
+    public float atrasoPrimeiroPedido = 2f;
+    [Tooltip("Intervalo mínimo que os pedidos podem atingir (segundos).")]
+    public float intervaloMinimo = 10f;
+
+    [Header("Intervalo aleatório (usado só se 'Usar Intervalo Progressivo' estiver desligado)")]
     public float intervaloMinNovoPedido = 4f;
     public float intervaloMaxNovoPedido = 9f;
 
@@ -85,7 +94,29 @@ public class OrderManager : MonoBehaviour
 
     private void AgendarProximoPedido()
     {
-        tempoAteProximoPedido = UnityEngine.Random.Range(intervaloMinNovoPedido, intervaloMaxNovoPedido);
+        if (!usarIntervaloProgressivo)
+        {
+            tempoAteProximoPedido = UnityEngine.Random.Range(intervaloMinNovoPedido, intervaloMaxNovoPedido);
+            return;
+        }
+
+        if (totalDePedidosCriados == 0)
+        {
+            tempoAteProximoPedido = atrasoPrimeiroPedido;
+            return;
+        }
+
+        float intervalo;
+        if (totalDePedidosCriados <= 5)
+            intervalo = 26f;
+        else if (totalDePedidosCriados <= 8)
+            intervalo = 20f;
+        else if (totalDePedidosCriados <= 11)
+            intervalo = 17f;
+        else
+            intervalo = 10f;
+
+        tempoAteProximoPedido = Mathf.Max(intervaloMinimo, intervalo);
     }
 
     private void CriarPedido()

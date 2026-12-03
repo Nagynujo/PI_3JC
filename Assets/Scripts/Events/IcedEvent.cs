@@ -38,6 +38,10 @@ public class IcedEvent : GameEventBase
     [Tooltip("Segundos para o gelo aparecer por completo (gradual) e para derreter.")]
     public float transitionDuration = 5f;
 
+    [Header("Encerramento")]
+    [Tooltip("0 = só termina com a poção Fire. Valor > 0 = termina sozinho após esse tempo (segundos).")]
+    public float autoEndAfter = 20f;
+
     // valores originais capturados na ativação
     private Color origAmbient, origFogColor;
     private bool origFog;
@@ -45,6 +49,7 @@ public class IcedEvent : GameEventBase
     private float origFogDensity;
     private float t; // 0 = normal, 1 = congelado
     private Coroutine transition;
+    private Coroutine autoEndRoutine;
 
     protected override void OnActivated()
     {
@@ -58,10 +63,19 @@ public class IcedEvent : GameEventBase
         SetVisuals(true);
         if (tintFog) { RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; }
         transition = StartCoroutine(Transition(1f));
+        if (autoEndAfter > 0f) autoEndRoutine = StartCoroutine(AutoEnd());
+    }
+
+    private IEnumerator AutoEnd()
+    {
+        yield return new WaitForSeconds(autoEndAfter);
+        autoEndRoutine = null;
+        Resolve();
     }
 
     protected override IEnumerator OnResolving()
     {
+        if (autoEndRoutine != null) { StopCoroutine(autoEndRoutine); autoEndRoutine = null; }
         if (fireTarget != null) fireTarget.SetActive(false);
         // Velocidade e duração voltam IMEDIATAMENTE ao aplicar Fire; o visual derrete suavemente.
         EventModifiers.RemoveAll(this);
@@ -73,6 +87,7 @@ public class IcedEvent : GameEventBase
 
     protected override void OnForceEnded()
     {
+        if (autoEndRoutine != null) { StopCoroutine(autoEndRoutine); autoEndRoutine = null; }
         EventModifiers.RemoveAll(this);
         RestoreEnvironment();
         SetVisuals(false);
@@ -123,7 +138,21 @@ public class IcedEvent : GameEventBase
         if (coldVisualRoot != null) coldVisualRoot.SetActive(on);
         if (playerColdIndicator != null) playerColdIndicator.SetActive(on);
         if (stationFrostEffects != null)
-            foreach (var g in stationFrostEffects) if (g != null) g.SetActive(on);
+        {
+            foreach (var g in stationFrostEffects)
+            {
+                if (g == null) continue;
+                // Nunca desativa estações de gameplay caso tenham sido arrastadas aqui por engano
+                if (g.GetComponent<Caldeirao>() != null ||
+                    g.GetComponent<StationBase>() != null ||
+                    g.GetComponent<Estante>() != null ||
+                    g.GetComponent<DeliveryStation>() != null)
+                {
+                    continue;
+                }
+                g.SetActive(on);
+            }
+        }
         if (fireTarget != null) fireTarget.SetActive(on);
     }
 }

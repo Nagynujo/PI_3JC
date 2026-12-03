@@ -28,6 +28,15 @@ namespace BrunasBrew.Lighting.Editor
         private bool mainLightShadows = true;
         private float brightness = 1f;
 
+        // Fundo infinito, sem adicionar GameObjects.
+        private bool enableNebulaSkybox = true;
+        private Renderer exteriorFloorRenderer;
+        private float nebulaExposure = 1.15f;
+        private float nebulaRotation = 0f;
+
+        private const string NebulaTexturePath = "Assets/BrunasBrew/Lighting/Nebula/T_BB_Nebula_360.png";
+        private const string NebulaMaterialPath = "Assets/BrunasBrew/Lighting/Nebula/M_BB_InfiniteNebula.mat";
+
         [MenuItem("Brunas Brew/Iluminacao/Configurar iluminacao")]
         public static void Open()
         {
@@ -40,7 +49,7 @@ namespace BrunasBrew.Lighting.Editor
             GUILayout.Label("BRUNA'S BREW | ILUMINACAO", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
                 "Cria 3 luzes Spot e 2 luzes Point (uma para cada caldeirao). A iluminacao ambiente " +
-                "e configurada automaticamente. Nao modifica shaders ou materiais.", MessageType.Info);
+                "e configurada automaticamente. O fundo nebuloso e aplicado como Skybox, sem criar plano.", MessageType.Info);
 
             style = (VisualStyle)EditorGUILayout.EnumPopup("Estilo", style);
             brightness = EditorGUILayout.Slider("Brilho das luzes", brightness, 0.35f, 2.0f);
@@ -69,6 +78,22 @@ namespace BrunasBrew.Lighting.Editor
                     "Pipeline SRP detectado. Se as luzes Spot/Point nao aparecerem em URP, " +
                     "verifique o URP Asset > Lighting > Additional Lights (Per Pixel).", MessageType.Info);
             }
+
+            EditorGUILayout.Space(8);
+            GUILayout.Label("FUNDO NEBULOSO INFINITO", EditorStyles.boldLabel);
+            enableNebulaSkybox = EditorGUILayout.ToggleLeft("Ativar nebulosa no fundo (Skybox)", enableNebulaSkybox);
+            using (new EditorGUI.DisabledScope(!enableNebulaSkybox))
+            {
+                nebulaExposure = EditorGUILayout.Slider("Brilho da nebulosa", nebulaExposure, 0.25f, 2.2f);
+                nebulaRotation = EditorGUILayout.Slider("Rotacao do ceu", nebulaRotation, 0f, 360f);
+                exteriorFloorRenderer = (Renderer)EditorGUILayout.ObjectField(
+                    "Chao EXTERNO a ocultar (opcional)", exteriorFloorRenderer, typeof(Renderer), true);
+            }
+            EditorGUILayout.HelpBox(
+                "O Skybox aparece no infinito, sem texturas repetidas ou objetos novos. " +
+                "Se existir um piso externo opaco cobrindo a camera, selecione SOMENTE o Mesh Renderer " +
+                "desse piso para oculta-lo temporariamente. Nao selecione o piso de madeira da loja! " +
+                "O Collider continua ativo; e possivel restaurar tudo.", MessageType.None);
 
             EditorGUILayout.Space(10);
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
@@ -309,6 +334,174 @@ namespace BrunasBrew.Lighting.Editor
             light.enabled = pot != null && intensity > 0f;
         }
 
+        /// <summary>
+        /// Usa o shader Skybox/Panoramic nativo da Unity e UMA unica textura 360 graus.
+        /// Nao precisa de geometria, nao repete a imagem e nao roda Update.
+        /// </summary>
+        private static Material LoadOrCreateNebulaMaterial(float exposure, float rotation)
+        {
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(NebulaTexturePath);
+            if (tex == null)
+            {
+                EditorUtility.DisplayDialog("Bruna's Brew",
+                    "Textura da nebulosa nao encontrada em:\n" + NebulaTexturePath +
+                    "\n\nCopie a pasta Nebula do ZIP para esse caminho.", "OK");
+                return null;
+            }
+
+            Shader shader = Shader.Find("Skybox/Panoramic");
+            if (shader == null)
+            {
+                EditorUtility.DisplayDialog("Bruna's Brew",
+                    "O shader nativo Skybox/Panoramic nao foi encontrado neste projeto. " +
+                    "Verifique o pipeline grafico da Unity.", "OK");
+                return null;
+            }
+
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(NebulaMaterialPath);
+            if (material == null)
+            {
+                material = new Material(shader);
+                material.name = "M_BB_InfiniteNebula";
+                AssetDatabase.CreateAsset(material, NebulaMaterialPath);
+            }
+
+            Undo.RecordObject(material, "Configurar skybox nebuloso");
+            material.shader = shader;
+            material.SetTexture("_MainTex", tex);
+            if (material.HasProperty("_Exposure")) material.SetFloat("_Exposure", exposure);
+            if (material.HasProperty("_Rotation")) material.SetFloat("_Rotation", rotation);
+            if (material.HasProperty("_Tint")) material.SetColor("_Tint", Color.white);
+            if (material.HasProperty("_Mapping")) material.SetFloat("_Mapping", 0f); // Latitude-Longitude
+            if (material.HasProperty("_ImageType")) material.SetFloat("_ImageType", 0f); // 360 graus
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssets();
+            return material;
+        }
+
+        private static Camera FindMainSceneCamera(Scene scene)
+        {
+            Camera main = Camera.main;
+            if (main != null && main.gameObject.scene == scene) return main;
+
+            Camera[] cams = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            foreach (Camera cam in cams)
+                if (cam.gameObject.scene == scene && cam.enabled && cam.cameraType == CameraType.Game)
+                    return cam;
+            return null;
+        }
+
+        private static void RestoreNebulaOnly(BrunasBrewLightingRigData data)
+        {
+            if (data == null || !data.hasNebulaBackup) return;
+            RenderSettings.skybox = data.originalSkyboxMaterial;
+
+            foreach (var entry in data.originalNebulaCameras)
+            {
+                if (entry.source != null)
+                {
+                    Undo.RecordObject(entry.source, "Restaurar camera anterior");
+                    entry.source.clearFlags = entry.originalClearFlags;
+                }
+                if (entry.skyboxComponent != null)
+                {
+                    Undo.RecordObject(entry.skyboxComponent, "Restaurar skybox da camera");
+                    entry.skyboxComponent.material = entry.originalCustomSkybox;
+                }
+            }
+
+            foreach (var entry in data.originalNebulaRenderers)
+            {
+                if (entry.source == null) continue;
+                Undo.RecordObject(entry.source, "Restaurar renderer do chao externo");
+                entry.source.enabled = entry.wasEnabled;
+            }
+
+            data.originalNebulaCameras.Clear();
+            data.originalNebulaRenderers.Clear();
+            data.originalSkyboxMaterial = null;
+            data.hasNebulaBackup = false;
+        }
+
+        private static void BackupRenderer(BrunasBrewLightingRigData data, Renderer renderer)
+        {
+            if (renderer == null) return;
+            foreach (var entry in data.originalNebulaRenderers)
+                if (entry.source == renderer) return;
+
+            data.originalNebulaRenderers.Add(new BrunasBrewLightingRigData.OriginalRenderer
+            {
+                source = renderer,
+                wasEnabled = renderer.enabled
+            });
+        }
+
+        private static void ConfigureNebula(BrunasBrewLightingRigData data, Scene scene,
+            bool enabled, float exposure, float rotation, Renderer exteriorRenderer)
+        {
+            if (!enabled)
+            {
+                RestoreNebulaOnly(data);
+                return;
+            }
+
+            Material material = LoadOrCreateNebulaMaterial(exposure, rotation);
+            if (material == null) return; // nao altera o ceu ou o chao em caso de erro
+
+            if (!data.hasNebulaBackup)
+            {
+                data.originalSkyboxMaterial = RenderSettings.skybox;
+                data.hasNebulaBackup = true;
+            }
+
+            RenderSettings.skybox = material;
+            Camera cam = FindMainSceneCamera(scene);
+            if (cam != null)
+            {
+                bool captured = false;
+                foreach (var entry in data.originalNebulaCameras)
+                    if (entry.source == cam) { captured = true; break; }
+
+                if (!captured)
+                {
+                    Skybox perCameraSkybox = cam.GetComponent<Skybox>();
+                    data.originalNebulaCameras.Add(new BrunasBrewLightingRigData.OriginalCamera
+                    {
+                        source = cam,
+                        originalClearFlags = cam.clearFlags,
+                        skyboxComponent = perCameraSkybox,
+                        originalCustomSkybox = perCameraSkybox != null ? perCameraSkybox.material : null
+                    });
+                }
+
+                Undo.RecordObject(cam, "Ativar skybox infinito na camera");
+                cam.clearFlags = CameraClearFlags.Skybox;
+                // Uma Skybox individual na camera tem prioridade sobre RenderSettings.skybox.
+                Skybox skyboxComponent = cam.GetComponent<Skybox>();
+                if (skyboxComponent != null)
+                {
+                    Undo.RecordObject(skyboxComponent, "Atualizar skybox individual");
+                    skyboxComponent.material = material;
+                }
+            }
+
+            // Se o usuario trocar ou limpar a selecao, reexibe os pisos externos anteriores.
+            foreach (var entry in data.originalNebulaRenderers)
+            {
+                if (entry.source == null || entry.source == exteriorRenderer) continue;
+                Undo.RecordObject(entry.source, "Reexibir chao externo anterior");
+                entry.source.enabled = entry.wasEnabled;
+            }
+
+            if (exteriorRenderer != null && exteriorRenderer.gameObject.scene == scene &&
+                exteriorRenderer.transform.root.name != RigName)
+            {
+                BackupRenderer(data, exteriorRenderer);
+                Undo.RecordObject(exteriorRenderer, "Ocultar chao externo para mostrar nebulosa");
+                exteriorRenderer.enabled = false;
+            }
+        }
+
         private static void CaptureBeforeChanges(BrunasBrewLightingRigData data, Scene scene)
         {
             if (data.hasBackup) return;
@@ -418,6 +611,9 @@ namespace BrunasBrew.Lighting.Editor
             data.cauldronLight = potLight1; // compatibilidade com a versao anterior
             data.cauldronLight2 = potLight2;
 
+            ConfigureNebula(data, scene, enableNebulaSkybox, nebulaExposure,
+                nebulaRotation, exteriorFloorRenderer);
+
             EditorUtility.SetDirty(data);
             EditorSceneManager.MarkSceneDirty(scene);
             SceneView.RepaintAll();
@@ -443,6 +639,8 @@ namespace BrunasBrew.Lighting.Editor
                 return;
 
             BrunasBrewLightingRigData data = rig.GetComponent<BrunasBrewLightingRigData>();
+            // O skybox possui backup proprio, independente do backup de iluminacao.
+            RestoreNebulaOnly(data);
             if (data != null && data.hasBackup)
             {
                 RenderSettings.ambientMode = data.originalAmbientMode;

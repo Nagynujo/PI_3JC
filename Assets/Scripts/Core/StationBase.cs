@@ -45,6 +45,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
             estaProcessando = true;
             jogadorAtual = player;
             tempoSegurando = 0f;
+            jogadorAtual.SetInteractingAnimation(true);
 
             if (audioProcesso != null)
             {
@@ -146,6 +147,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
             Debug.Log($"{gameObject.name}: soltou cedo demais, tenta de novo");
             estaProcessando = false;
             progresso = 0f;
+            if (jogadorAtual != null) jogadorAtual.SetInteractingAnimation(false);
             jogadorAtual = null;
             tempoSegurando = 0f;
 
@@ -160,6 +162,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
     {
         estaProcessando = false;
         progresso = 0f;
+        if (jogadorAtual != null) jogadorAtual.SetInteractingAnimation(false);
         jogadorAtual = null;
         tempoSegurando = 0f;
 

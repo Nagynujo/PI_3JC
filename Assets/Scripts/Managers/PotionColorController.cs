@@ -7,6 +7,12 @@ public class PotionColorController : MonoBehaviour
     [SerializeField] private Renderer liquidRenderer;
     [SerializeField] private ParticleSystem bubbleParticles;
 
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int SwirlColorId = Shader.PropertyToID("_SwirlColor");
+    private static readonly int DeepColorId = Shader.PropertyToID("_DeepColor");
+    private static readonly int BubbleColorId = Shader.PropertyToID("_BubbleColor");
+    private static readonly int GlowColorId = Shader.PropertyToID("_GlowColor");
+
     private Material liquidMaterial;
 
     private void Awake()
@@ -19,25 +25,25 @@ public class PotionColorController : MonoBehaviour
     {
         if (liquidMaterial != null)
         {
-            liquidMaterial.SetColor("_BaseColor", color);
+            liquidMaterial.SetColor(BaseColorId, color);
 
             liquidMaterial.SetColor(
-                "_SwirlColor",
+                SwirlColorId,
                 Color.Lerp(color, Color.white, 0.35f)
             );
 
             liquidMaterial.SetColor(
-                "_DeepColor",
+                DeepColorId,
                 Color.Lerp(color, Color.black, 0.4f)
             );
 
             liquidMaterial.SetColor(
-                "_BubbleColor",
+                BubbleColorId,
                 Color.Lerp(color, Color.white, 0.5f)
             );
 
             liquidMaterial.SetColor(
-                "_GlowColor",
+                GlowColorId,
                 Color.Lerp(color, Color.white, 0.7f)
             );
         }

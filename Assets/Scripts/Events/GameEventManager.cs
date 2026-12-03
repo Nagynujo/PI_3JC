@@ -12,14 +12,25 @@ public class GameEventManager : MonoBehaviour
     [Header("Eventos disponíveis (Rats, Iced, Olhão)")]
     [SerializeField] private List<GameEventBase> events = new List<GameEventBase>();
 
-    [Header("Intervalo entre eventos (segundos de jogo)")]
-    [SerializeField, Min(0f)] private float minInterval = 15f;
-    [SerializeField, Min(0f)] private float maxInterval = 30f;
+    [Header("Intervalo entre eventos no início da fase (segundos de jogo)")]
+    [SerializeField, Min(0f)] private float minInterval = 35f;
+    [SerializeField, Min(0f)] private float maxInterval = 50f;
+
+    [Header("Intervalo perto do fim da fase (diminui conforme o tempo acaba)")]
+    [SerializeField, Min(0f)] private float minIntervalFimDaFase = 14f;
+    [SerializeField, Min(0f)] private float maxIntervalFimDaFase = 22f;
     [SerializeField] private bool autoStart = true;
+    [Tooltip("Se ativo, o 1º contratempo só começa a contar depois que o jogador entregar o 1º pedido.")]
+    [SerializeField] private bool aguardarPrimeiroPedidoEntregue = true;
+    [Tooltip("Tempo fixo (segundos) após a entrega do 1º pedido para forçar o 1º contratempo a aparecer.")]
+    [SerializeField, Min(0f)] private float atrasoAposPrimeiroPedido = 5f;
+    [SerializeField] private bool debugLogs = true;
 
     private GameManager gm;
+    private OrderManager om;
     private GameEventBase currentEvent;
     private bool running;
+    private bool primeiroPedidoEntregue;
     private float timer;
     private readonly List<GameEventBase> candidates = new List<GameEventBase>();
 
@@ -29,7 +40,11 @@ public class GameEventManager : MonoBehaviour
     public event System.Action<GameEventBase> EventEnded;
 
     private void Reset() { events.AddRange(GetComponentsInChildren<GameEventBase>(true)); }
-    private void OnValidate() { if (maxInterval < minInterval) maxInterval = minInterval; }
+    private void OnValidate()
+    {
+        if (maxInterval < minInterval) maxInterval = minInterval;
+        if (maxIntervalFimDaFase < minIntervalFimDaFase) maxIntervalFimDaFase = minIntervalFimDaFase;
+    }
 
     private void Awake()
     {
@@ -46,6 +61,7 @@ public class GameEventManager : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         if (gm != null) gm.OnFaseAcabou -= HandleFaseAcabou;
+        if (om != null) om.OnPedidoEntregue -= HandlePrimeiroPedidoEntregue;
         foreach (var e in events) if (e != null) e.Ended -= HandleEnded;
     }
 
@@ -58,15 +74,39 @@ public class GameEventManager : MonoBehaviour
             gm = GameManager.Instance;
             gm.OnFaseAcabou += HandleFaseAcabou;
         }
+
+        if (aguardarPrimeiroPedidoEntregue && OrderManager.Instance != null)
+        {
+            om = OrderManager.Instance;
+            om.OnPedidoEntregue += HandlePrimeiroPedidoEntregue;
+            primeiroPedidoEntregue = false;
+        }
+        else
+        {
+            primeiroPedidoEntregue = true;
+        }
+
         if (autoStart) StartSystem();
+    }
+
+    private void HandlePrimeiroPedidoEntregue(Order _)
+    {
+        if (primeiroPedidoEntregue) return;
+        primeiroPedidoEntregue = true;
+        if (om != null) om.OnPedidoEntregue -= HandlePrimeiroPedidoEntregue;
+        if (running && currentEvent == null)
+        {
+            timer = atrasoAposPrimeiroPedido;
+            if (debugLogs) Debug.Log($"[GameEventManager] 1º pedido entregue! 1º contratempo em {timer:0.0}s.");
+        }
     }
 
     private void HandleFaseAcabou(int estrelas) { StopSystem(); }
 
     private void Update()
     {
-        // Enquanto há evento ativo (ou encerrando), o sistema só espera.
-        if (!running || currentEvent != null) return;
+        // Enquanto há evento ativo (ou esperando a 1ª entrega), o sistema só espera.
+        if (!running || !primeiroPedidoEntregue || currentEvent != null) return;
         timer -= Time.deltaTime;
         if (timer <= 0f) TryStartRandomEvent();
     }
@@ -107,6 +147,7 @@ public class GameEventManager : MonoBehaviour
             return false;
         }
         EventStarted?.Invoke(chosen);
+        if (debugLogs) Debug.Log($"[GameEventManager] Contratempo iniciado: {chosen.EventName}");
         return true;
     }
 
@@ -125,9 +166,21 @@ public class GameEventManager : MonoBehaviour
         currentEvent = null;
         EventEnded?.Invoke(e);
         ScheduleNext();
+        if (debugLogs) Debug.Log($"[GameEventManager] Contratempo encerrado: {e.EventName}. Próximo em {timer:0.0}s.");
     }
 
-    private void ScheduleNext() { timer = Random.Range(minInterval, Mathf.Max(minInterval, maxInterval)); }
+    private void ScheduleNext()
+    {
+        float progressoFase = 0f;
+        if (gm != null && gm.duracaoDaFase > 0f)
+        {
+            progressoFase = Mathf.Clamp01(1f - (gm.tempoRestante / gm.duracaoDaFase));
+        }
+
+        float minAtual = Mathf.Lerp(minInterval, Mathf.Min(minInterval, minIntervalFimDaFase), progressoFase);
+        float maxAtual = Mathf.Lerp(maxInterval, Mathf.Min(maxInterval, maxIntervalFimDaFase), progressoFase);
+        timer = Random.Range(minAtual, Mathf.Max(minAtual, maxAtual));
+    }
 
     // ---- Testes no Editor (clique direito no componente, em Play Mode) ----
     [ContextMenu("DEBUG/Sortear evento agora")] private void DebugStart() { TryStartRandomEvent(); }
