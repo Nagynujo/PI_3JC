@@ -155,19 +155,19 @@ Material:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _BubbleColor: {r: 0.97699994, g: 0.63799995, b: 0.832, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _ColorDark: {r: 0.36099997, g: 0.16499996, b: 0.45899993, a: 1}
-    - _ColorLight: {r: 0.541, g: 0.30599996, b: 0.6589999, a: 1}
+    - _ColorDark: {r: 0.78, g: 0.8, b: 0.85, a: 1}
+    - _ColorLight: {r: 0.96, g: 0.96, b: 0.98, a: 1}
     - _DeepColor: {r: 0.37599996, g: 0.15299997, b: 0.50999993, a: 1}
     - _DustColor: {r: 1, g: 0.78, b: 0.35, a: 1}
-    - _EdgeColor: {r: 0.36099997, g: 0.16499996, b: 0.45899993, a: 1}
+    - _EdgeColor: {r: 0.78, g: 0.8, b: 0.85, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GlowColor: {r: 1.8, g: 1.05, b: 0.55, a: 1}
     - _LightDir: {r: -0.4, g: 0.8, b: 0.4, a: 0}
     - _PotionColor: {r: 0.655, g: 0.33699998, b: 0.733, a: 1}
-    - _RimColor: {r: 0.541, g: 0.30599996, b: 0.6589999, a: 1}
+    - _RimColor: {r: 0.96, g: 0.96, b: 0.98, a: 1}
     - _SparkleColor: {r: 1.75, g: 0.91, b: 1.33, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _SpecColor2: {r: 0.75, g: 0.54999995, b: 0.85, a: 1}
+    - _SpecColor2: {r: 1, g: 1, b: 1, a: 1}
     - _StarColor: {r: 1, g: 0.55, b: 0.85, a: 1}
     - _SwirlColor: {r: 0.828, g: 0.555, b: 0.852, a: 1}
   m_BuildTextureStacks: []

@@ -5,6 +5,17 @@ public class DeliveryStation : MonoBehaviour, IInteractable
     [Tooltip("Opcional: arraste a Estante aqui. Com a mão vazia, apertar E na entrega usa uma poção da estante que combine com algum pedido ativo. Deixe vazio pra manter o comportamento antigo (só entrega o que está na mão).")]
     public Estante estante;
 
+    [Tooltip("Opcional: efeito de estrelas ao entregar. Se vazio, é criado automaticamente no Awake.")]
+    [SerializeField] private DeliveryStarsVFX starsVFX;
+
+    private void Awake()
+    {
+        if (starsVFX == null)
+            starsVFX = GetComponent<DeliveryStarsVFX>();
+        if (starsVFX == null)
+            starsVFX = gameObject.AddComponent<DeliveryStarsVFX>();
+    }
+
     public void Interact(PlayerController player)
     {
         IngredientBase held = player.HeldIngredient;
@@ -13,9 +24,14 @@ public class DeliveryStation : MonoBehaviour, IInteractable
         if (held == null && estante != null)
         {
             if (estante.TentarEntregarPedidoDaEstante())
+            {
+                starsVFX?.PlayBurst();
                 Debug.Log("Entrega concluída direto da estante");
+            }
             else
+            {
                 Debug.Log("Nenhuma poção da estante combina com os pedidos ativos");
+            }
             return;
         }
 
@@ -29,6 +45,7 @@ public class DeliveryStation : MonoBehaviour, IInteractable
 
         if (entregue)
         {
+            starsVFX?.PlayBurst();
             Debug.Log($"Entrega concluída: {held.potionType}");
             player.ClearHand();
         }

@@ -14,6 +14,9 @@ public class PlayerController : MonoBehaviour
 
     [Header("Mão (equivalente ao HeldItemMesh)")]
     public Transform handSlot;
+    [Tooltip("Desvincula o handSlot do osso animado e posiciona fixo na frente do corpo da Bruna.")]
+    [SerializeField] private bool forcarMaoNaFrenteDoCorpo = true;
+    [SerializeField] private Vector3 handLocalOffset = new Vector3(0f, -0.15f, 0.62f);
 
     public IngredientBase HeldIngredient { get; private set; }
     public bool IsInteractKeyHeld => interactAction.IsPressed();
@@ -25,6 +28,7 @@ public class PlayerController : MonoBehaviour
     private readonly System.Collections.Generic.List<(Collider col, IInteractable interactable)> nearbyInteractables = new();
     private Animator animator; // 1. Referência ao Animator
     private BrunaMagicHandsVFX magicHandsVFX;
+    private BrunaHoldVFX holdVFX;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int IsInteractingHash = Animator.StringToHash("IsInteracting");
     private static readonly int IsHoldingHash = Animator.StringToHash("IsHolding");
@@ -42,8 +46,22 @@ public class PlayerController : MonoBehaviour
         magicHandsVFX = GetComponent<BrunaMagicHandsVFX>();
         if (magicHandsVFX == null) magicHandsVFX = gameObject.AddComponent<BrunaMagicHandsVFX>();
 
-        handMeshFilter = handSlot.GetComponent<MeshFilter>();
-        handRenderer = handSlot.GetComponent<MeshRenderer>();
+        holdVFX = GetComponent<BrunaHoldVFX>();
+        if (holdVFX == null) holdVFX = gameObject.AddComponent<BrunaHoldVFX>();
+
+        if (handSlot != null)
+        {
+            if (forcarMaoNaFrenteDoCorpo)
+            {
+                handSlot.SetParent(transform, false);
+                handSlot.localPosition = handLocalOffset;
+                handSlot.localRotation = Quaternion.identity;
+                handSlot.localScale = Vector3.one;
+            }
+
+            handMeshFilter = handSlot.GetComponent<MeshFilter>();
+            handRenderer = handSlot.GetComponent<MeshRenderer>();
+        }
 
         moveAction = new InputAction("Move", InputActionType.Value, expectedControlType: "Vector2");
         moveAction.AddCompositeBinding("2DVector")
@@ -147,6 +165,7 @@ public class PlayerController : MonoBehaviour
         handRenderer.material = ingredient.GetIngredientMaterial();
         ingredient.gameObject.SetActive(false);
         if (animator != null) animator.SetBool(IsHoldingHash, true);
+        if (holdVFX != null) holdVFX.SetAtivo(true);
     }
 
     public void RefreshHeldVisual()
@@ -166,6 +185,7 @@ public class PlayerController : MonoBehaviour
             released.gameObject.SetActive(true);
 
         if (animator != null) animator.SetBool(IsHoldingHash, false);
+        if (holdVFX != null) holdVFX.SetAtivo(false);
         return released;
     }
 
@@ -178,6 +198,7 @@ public class PlayerController : MonoBehaviour
         HeldIngredient = null;
         handMeshFilter.mesh = null;
         if (animator != null) animator.SetBool(IsHoldingHash, false);
+        if (holdVFX != null) holdVFX.SetAtivo(false);
     }
 
     void OnTriggerEnter(Collider other)

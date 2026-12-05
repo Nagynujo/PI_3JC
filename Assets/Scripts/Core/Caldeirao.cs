@@ -26,6 +26,9 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     [Header("Efeitos")]
     [Tooltip("Partícula tocada enquanto o caldeirão está fervendo (bolhas/vapor)")]
     public ParticleSystem particulaFervura;
+    [Tooltip("Opcional: arraste o PotionColorController ou o Renderer do líquido (CaldeiraoLiquido). Se vazio, encontra automaticamente o mais próximo.")]
+    public PotionColorController liquidColorController;
+    public Renderer liquidRenderer;
 
     [Header("Áudio")]
     [Tooltip("Componente StationAudio deste caldeirão (loop da fervura)")]
@@ -45,6 +48,11 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
     public bool EstaEmAndamento => estaFervendo;
     public float Progresso01 => progresso;
+
+    private void Awake()
+    {
+        InicializarCorLiquido();
+    }
 
     public void Interact(PlayerController player)
     {
@@ -155,6 +163,7 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
         potionPronta = false;
         potionProntaTipo = PotionType.None;
+        AtualizarCorLiquido(PotionType.None);
         Debug.Log("Garrafa engarrafada com a poção!");
     }
 
@@ -196,12 +205,14 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
         if (resultado == PotionType.None)
         {
+            AtualizarCorLiquido(PotionType.None);
             Debug.Log("Combinação inválida - poção falhou");
             return;
         }
 
         potionProntaTipo = resultado;
         potionPronta = true;
+        AtualizarCorLiquido(resultado);
 
         Debug.Log($"Poção pronta: {resultado}! Segura uma garrafa vazia e aperta E pra encher");
     }
@@ -252,5 +263,47 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
             if (entry.tipo == tipo) return entry.prefab;
         }
         return null;
+    }
+
+    private void InicializarCorLiquido()
+    {
+        if (liquidColorController != null) return;
+
+        // Procura pelo renderer "CaldeiraoLiquido" mais próximo no mundo (evita erro se o líquido estiver como filho do caldeirão errado na hierarquia).
+        if (liquidRenderer == null)
+        {
+            Renderer[] todos = FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            float menorDistSqr = float.MaxValue;
+            Vector3 pos = transform.position;
+            for (int i = 0; i < todos.Length; i++)
+            {
+                if (todos[i].name.IndexOf("caldeiraoliquido", System.StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+
+                float distSqr = (todos[i].transform.position - pos).sqrMagnitude;
+                if (distSqr < menorDistSqr)
+                {
+                    menorDistSqr = distSqr;
+                    liquidRenderer = todos[i];
+                }
+            }
+        }
+
+        if (liquidRenderer == null)
+            liquidColorController = GetComponentInChildren<PotionColorController>();
+
+        if (liquidColorController == null && liquidRenderer != null)
+        {
+            liquidColorController = liquidRenderer.GetComponent<PotionColorController>();
+            if (liquidColorController == null)
+                liquidColorController = liquidRenderer.gameObject.AddComponent<PotionColorController>();
+            liquidColorController.SetLiquidRenderer(liquidRenderer);
+        }
+    }
+
+    private void AtualizarCorLiquido(PotionType tipo)
+    {
+        if (liquidColorController != null)
+            liquidColorController.SetPotionType(tipo);
     }
 }
