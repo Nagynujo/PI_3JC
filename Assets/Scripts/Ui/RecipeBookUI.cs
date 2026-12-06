@@ -44,6 +44,9 @@ public class RecipeBookUI : MonoBehaviour
     public Sprite iconeOlhaoProibido;
     public Sprite iconeGeloProibido;
 
+    public static bool EstaAberto { get; private set; }
+    public static event System.Action<bool> OnLivroMudou;
+
     private InputAction toggleAction;
     private bool aberto;
     private bool linhasMontadas;
@@ -71,13 +74,21 @@ public class RecipeBookUI : MonoBehaviour
         toggleAction.Disable();
     }
 
+    void OnDestroy()
+    {
+        EstaAberto = false;
+        OnLivroMudou?.Invoke(false);
+    }
+
     void Update()
     {
         if (toggleAction.WasPressedThisFrame())
         {
             aberto = !aberto;
+            EstaAberto = aberto;
             if (aberto) MostrarPagina(0);
             if (painel != null) painel.SetActive(aberto);
+            OnLivroMudou?.Invoke(aberto);
         }
     }
 

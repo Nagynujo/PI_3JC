@@ -28,6 +28,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
 
     public bool EstaEmAndamento => estaProcessando || (estaOcupada && itemAtual != null && !itemAtual.EstaProcessado && progresso > 0f);
     public float Progresso01 => progresso;
+    public float TempoSegurando => tempoSegurando;
 
     public virtual void Interact(PlayerController player)
     {
@@ -169,6 +170,19 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         itemAtual.MarcarComoProcessado();
         IngredientBase.IgualarEscalaDaMao(itemAtual, null);
         PosicionarItemNaBancada(itemAtual);
+        TutorialManager.NotificarAcao("preparar_ingrediente");
         Debug.Log($"{gameObject.name}: {itemAtual.name} processado!");
+    }
+
+    public void RestaurarItem(IngredientBase item, float progressoSalvo, float tempoSegurandoSalvo)
+    {
+        if (item == null) return;
+        itemAtual = item;
+        IngredientBase.IgualarEscalaDaMao(itemAtual, null);
+        PosicionarItemNaBancada(itemAtual);
+        tempoSegurando = Mathf.Max(0f, tempoSegurandoSalvo);
+        progresso = Mathf.Clamp01(progressoSalvo);
+        estaOcupada = true;
+        estaProcessando = false;
     }
 }

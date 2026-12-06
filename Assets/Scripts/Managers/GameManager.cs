@@ -98,6 +98,7 @@ public class GameManager : MonoBehaviour
         Debug.Log($"Fase acabou! Pontuação: {pontuacao} -> {estrelas} estrela(s)");
 
         ProgressoSalvo.SalvarEstrelas(idFase, estrelas);
+        FaseSaveManager.LimparProgressoAtual();
 
         OnFaseAcabou?.Invoke(estrelas);
     }

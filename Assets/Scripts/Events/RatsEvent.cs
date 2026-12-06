@@ -112,6 +112,9 @@ public class RatsEvent : GameEventBase
         }
 
         if (autoEndAfter > 0f) autoEndRoutine = StartCoroutine(AutoEnd());
+
+        if (TutorialManager.Instance != null)
+            TutorialManager.Instance.Trigger("ratos");
     }
 
     private IEnumerator AutoEnd()

@@ -19,7 +19,7 @@ MonoBehaviour:
     Data3: 606174864
     Data4: -578887206
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
   Is3D: 1
   IsOneShot: 1
@@ -46,14 +46,14 @@ MonoBehaviour:
     Data3: -2025835632
     Data4: -1338140675
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 2000
+  Length: 4578
 --- !u!114 &-8452796085681624377
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73,7 +73,7 @@ MonoBehaviour:
     Data3: -2108166739
     Data4: 787790959
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
   Is3D: 0
   IsOneShot: 1
@@ -81,6 +81,53 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 640
+--- !u!114 &-6401961336117847084
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Master.bank
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorBankRef
+  Path: FMODBanks/Desktop/Master.bank
+  Name: Master
+  StudioPath: bank:/Master
+  lastModified: 639313090000000000
+  FileSizes:
+  - Name: Desktop
+    Value: 1074
+  Exists: 1
+--- !u!114 &-4412607677327997234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/pickup
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/pickup
+  Guid:
+    Data1: -1912785689
+    Data2: 1078997322
+    Data3: 1185985450
+    Data4: 260678552
+  Banks:
+  - {fileID: -3639980236573650313}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 700
 --- !u!114 &-3873776253683775184
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -100,15 +147,15 @@ MonoBehaviour:
     Data3: -688133212
     Data4: 1188691322
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
-  Is3D: 0
+  Is3D: 1
   IsOneShot: 1
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
   Length: 550
---- !u!114 &-3872924031152972680
+--- !u!114 &-3639980236573650313
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -120,33 +167,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
   m_Name: bank:/SFX.bank
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorBankRef
-  Path: ../../../Desktop/fmodBrunasBrew/Build/Desktop/SFX.bank
+  Path: FMODBanks/Desktop/SFX.bank
   Name: SFX
   StudioPath: bank:/SFX
-  lastModified: 639302428602285820
+  lastModified: 639313824760000000
   FileSizes:
   - Name: Desktop
-    Value: 414368
-  Exists: 1
---- !u!114 &-2461718047451175445
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
-  m_Name: bank:/Master.bank
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorBankRef
-  Path: ../../../Desktop/fmodBrunasBrew/Build/Desktop/Master.bank
-  Name: Master
-  StudioPath: bank:/Master
-  lastModified: 639302320142149678
-  FileSizes:
-  - Name: Desktop
-    Value: 1074
+    Value: 761856
   Exists: 1
 --- !u!114 &11400000
 MonoBehaviour:
@@ -161,9 +188,9 @@ MonoBehaviour:
   m_Name: FMODStudioCache
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EventCache
   EditorBanks:
-  - {fileID: 4752333527373829179}
-  - {fileID: -2461718047451175445}
-  - {fileID: -3872924031152972680}
+  - {fileID: 3422768858097761852}
+  - {fileID: -6401961336117847084}
+  - {fileID: -3639980236573650313}
   EditorEvents:
   - {fileID: 8956529509129049689}
   - {fileID: 3918668575562215555}
@@ -172,13 +199,17 @@ MonoBehaviour:
   - {fileID: -8452796085681624377}
   - {fileID: -9138102932155194475}
   - {fileID: -3873776253683775184}
+  - {fileID: 5877467091702144803}
+  - {fileID: 2074830129612895961}
+  - {fileID: 7306565448148277834}
+  - {fileID: -4412607677327997234}
   EditorParameters: []
   MasterBanks:
-  - {fileID: -2461718047451175445}
+  - {fileID: -6401961336117847084}
   StringsBanks:
-  - {fileID: 4752333527373829179}
+  - {fileID: 3422768858097761852}
   cacheVersion: 131861
-  cacheTime: 639302428602285820
+  cacheTime: 639313824760000000
   SerializableEventsDict:
   - key: event:/borbulho
     index: 0
@@ -194,6 +225,61 @@ MonoBehaviour:
     index: 5
   - key: event:/moeda_caindo
     index: 6
+  - key: event:/olhao
+    index: 7
+  - key: event:/gelo
+    index: 8
+  - key: event:/ratos
+    index: 9
+  - key: event:/pickup
+    index: 10
+--- !u!114 &2074830129612895961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/gelo
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/gelo
+  Guid:
+    Data1: 698264493
+    Data2: 1122658833
+    Data3: 1389876664
+    Data4: -1431346986
+  Banks:
+  - {fileID: -3639980236573650313}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 2500
+--- !u!114 &3422768858097761852
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Master.strings.bank
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorBankRef
+  Path: FMODBanks/Desktop/Master.strings.bank
+  Name: Master.strings
+  StudioPath: bank:/Master.strings
+  lastModified: 639313090000000000
+  FileSizes:
+  - Name: Desktop
+    Value: 1220
+  Exists: 1
 --- !u!114 &3918668575562215555
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -213,15 +299,15 @@ MonoBehaviour:
     Data3: 1728954793
     Data4: 2117643391
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 2000
---- !u!114 &4752333527373829179
+  Length: 1000
+--- !u!114 &5877467091702144803
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -230,17 +316,24 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
-  m_Name: bank:/Master.strings.bank
-  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorBankRef
-  Path: ../../../Desktop/fmodBrunasBrew/Build/Desktop/Master.strings.bank
-  Name: Master.strings
-  StudioPath: bank:/Master.strings
-  lastModified: 639302320142184896
-  FileSizes:
-  - Name: Desktop
-    Value: 1066
-  Exists: 1
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/olhao
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/olhao
+  Guid:
+    Data1: -1711647454
+    Data2: 1210504101
+    Data3: 1298410410
+    Data4: -988067261
+  Banks:
+  - {fileID: -3639980236573650313}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 0
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 7505
 --- !u!114 &5989965420537696324
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -260,14 +353,41 @@ MonoBehaviour:
     Data3: -1216902782
     Data4: 1843487087
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
   Is3D: 0
   IsOneShot: 0
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 480
+  Length: 300
+--- !u!114 &7306565448148277834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/ratos
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/ratos
+  Guid:
+    Data1: -1029385271
+    Data2: 1314570483
+    Data3: 740177046
+    Data4: 123584600
+  Banks:
+  - {fileID: -3639980236573650313}
+  IsStream: 0
+  Is3D: 1
+  IsOneShot: 0
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 2500
 --- !u!114 &8956529509129049689
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -287,7 +407,7 @@ MonoBehaviour:
     Data3: -982955628
     Data4: 1091856682
   Banks:
-  - {fileID: -3872924031152972680}
+  - {fileID: -3639980236573650313}
   IsStream: 0
   Is3D: 1
   IsOneShot: 0

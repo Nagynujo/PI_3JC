@@ -146,6 +146,30 @@ public class OrderManager : MonoBehaviour
         return tempoBaseDoPedido * multiplicador;
     }
 
+    public int TotalDePedidosCriados => totalDePedidosCriados;
+
+    public void RestaurarPedidos(List<Order> salvos, int totalCriados)
+    {
+        for (int i = pedidosAtivos.Count - 1; i >= 0; i--)
+        {
+            Order antigo = pedidosAtivos[i];
+            pedidosAtivos.RemoveAt(i);
+            OnPedidoExpirado?.Invoke(antigo);
+        }
+
+        totalDePedidosCriados = Mathf.Max(0, totalCriados);
+        if (salvos == null) return;
+
+        for (int i = 0; i < salvos.Count; i++)
+        {
+            if (salvos[i] == null) continue;
+            pedidosAtivos.Add(salvos[i]);
+            OnPedidoCriado?.Invoke(salvos[i]);
+        }
+
+        AgendarProximoPedido();
+    }
+
     public bool TentarEntregar(PotionType tipo)
     {
         for (int i = 0; i < pedidosAtivos.Count; i++)

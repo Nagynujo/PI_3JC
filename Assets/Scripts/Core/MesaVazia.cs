@@ -50,4 +50,13 @@ public class MesaVazia : MonoBehaviour, IInteractable
             item.transform.rotation = Quaternion.identity;
         }
     }
+
+    public void RestaurarItem(IngredientBase item)
+    {
+        if (item == null) return;
+        itemAtual = item;
+        IngredientBase.IgualarEscalaDaMao(itemAtual, null);
+        PosicionarItemNaBancada(itemAtual);
+        estaOcupada = true;
+    }
 }

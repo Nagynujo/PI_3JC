@@ -57,4 +57,12 @@ public class ScoreManager : MonoBehaviour
         pontuacao = Mathf.Max(0, pontuacao - pontosPerdidosPorExpirado);
         OnPontuacaoAlterada?.Invoke(pontuacao);
     }
+
+    public void DefinirEstado(int novaPontuacao, int entregues, int expirados)
+    {
+        pontuacao = Mathf.Max(0, novaPontuacao);
+        pedidosEntregues = Mathf.Max(0, entregues);
+        pedidosExpirados = Mathf.Max(0, expirados);
+        OnPontuacaoAlterada?.Invoke(pontuacao);
+    }
 }

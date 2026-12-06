@@ -64,6 +64,9 @@ public class IcedEvent : GameEventBase
         if (tintFog) { RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; }
         transition = StartCoroutine(Transition(1f));
         if (autoEndAfter > 0f) autoEndRoutine = StartCoroutine(AutoEnd());
+
+        if (TutorialManager.Instance != null)
+            TutorialManager.Instance.Trigger("gelo");
     }
 
     private IEnumerator AutoEnd()

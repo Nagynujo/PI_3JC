@@ -26,6 +26,7 @@ public class DeliveryStation : MonoBehaviour, IInteractable
             if (estante.TentarEntregarPedidoDaEstante())
             {
                 starsVFX?.PlayBurst();
+                TutorialManager.NotificarAcao("entregar_pocao");
                 Debug.Log("Entrega concluída direto da estante");
             }
             else
@@ -46,6 +47,7 @@ public class DeliveryStation : MonoBehaviour, IInteractable
         if (entregue)
         {
             starsVFX?.PlayBurst();
+            TutorialManager.NotificarAcao("entregar_pocao");
             Debug.Log($"Entrega concluída: {held.potionType}");
             player.ClearHand();
         }

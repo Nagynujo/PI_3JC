@@ -103,6 +103,9 @@ public class OlhaoEvent : GameEventBase
         if (eye == null || deliveryAnchor == null) { Debug.LogError("[OlhaoEvent] Configure eye e deliveryAnchor.", this); return; }
         if (potionTarget != null) potionTarget.SetActive(true);
         main = StartCoroutine(Run());
+
+        if (TutorialManager.Instance != null)
+            TutorialManager.Instance.Trigger("olhao");
     }
 
     private Quaternion BaseRotation

@@ -33,6 +33,7 @@ public class SettingsUI : MonoBehaviour
     private const string ChaveVolume = "VolumeGeral";
     private const string ChaveBrilho = "BrilhoGeral";
     private const string ChaveModoLuz = "ModoLuz";
+    private const float MultiplicadorGanhoAudio = 1.2f;
 
     private static readonly Color CorBotaoAtivo = new Color(0.76f, 0.54f, 0.16f, 1f);
     private static readonly Color CorBotaoInativo = new Color(0.28f, 0.17f, 0.12f, 0.92f);
@@ -86,19 +87,32 @@ public class SettingsUI : MonoBehaviour
         DefinirModoLuz(modoSalvo);
     }
 
-    public void DefinirVolume(float valor)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void AplicarVolumeSalvoAoIniciar()
     {
-        valor = Mathf.Clamp01(valor);
-        AudioListener.volume = valor;
+        float volumeSalvo = Mathf.Clamp01(PlayerPrefs.GetFloat(ChaveVolume, 1f));
+        AplicarVolumeGlobal(volumeSalvo);
+    }
+
+    public static void AplicarVolumeGlobal(float valorNormalizado)
+    {
+        float volumeFinal = Mathf.Clamp01(valorNormalizado) * MultiplicadorGanhoAudio;
+        AudioListener.volume = volumeFinal;
 
         try
         {
-            RuntimeManager.GetBus("bus:/").setVolume(valor);
+            RuntimeManager.GetBus("bus:/").setVolume(volumeFinal);
         }
         catch
         {
             // Ignora caso o FMOD ainda não tenha sido inicializado em uma cena isolada.
         }
+    }
+
+    public void DefinirVolume(float valor)
+    {
+        valor = Mathf.Clamp01(valor);
+        AplicarVolumeGlobal(valor);
 
         if (textoVolume != null)
             textoVolume.text = $"{Mathf.RoundToInt(valor * 100f)}%";

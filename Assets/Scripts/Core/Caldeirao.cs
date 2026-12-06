@@ -73,6 +73,8 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
     public bool EstaEmAndamento => estaFervendo;
     public float Progresso01 => progresso;
+    public PotionType PotionProntaTipo => potionProntaTipo;
+    public float TempoDecorrido => tempoDecorrido;
 
     private void Awake()
     {
@@ -246,6 +248,11 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
             audioFervura.End(resultado != PotionType.None);
         }
 
+        if (resultado != PotionType.None)
+        {
+            TutorialManager.NotificarAcao("ferver_caldeirao");
+        }
+
         foreach (IngredientBase ing in ingredientesDentro)
         {
             Destroy(ing.gameObject);
@@ -412,5 +419,45 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     {
         if (liquidColorController != null)
             liquidColorController.SetPotionType(tipo);
+    }
+
+    public void RestaurarEstado(List<IngredientBase> ings, bool fervendo, float tempoFervendo, bool pronta, PotionType tipoPronta)
+    {
+        foreach (IngredientBase old in ingredientesDentro)
+        {
+            if (old != null) Destroy(old.gameObject);
+        }
+        ingredientesDentro.Clear();
+
+        if (ings != null)
+        {
+            for (int i = 0; i < ings.Count; i++)
+            {
+                if (ings[i] == null) continue;
+                ings[i].transform.SetParent(transform);
+                PosicionarIngredienteNoCaldeirao(ings[i], ingredientesDentro.Count);
+                ingredientesDentro.Add(ings[i]);
+            }
+        }
+
+        estaFervendo = fervendo;
+        tempoDecorrido = Mathf.Max(0f, tempoFervendo);
+        progresso = fervendo && tempoDeFervura > 0f ? Mathf.Clamp01(tempoDecorrido / tempoDeFervura) : 0f;
+        potionPronta = pronta;
+        potionProntaTipo = pronta ? tipoPronta : PotionType.None;
+
+        if (fervendo)
+        {
+            if (particulaFervura != null) particulaFervura.Play();
+            if (particulaColher != null) particulaColher.Play();
+            if (audioFervura != null) audioFervura.Begin();
+        }
+        else
+        {
+            if (particulaFervura != null) particulaFervura.Stop();
+            PararColher();
+        }
+
+        AtualizarCorLiquido(potionPronta ? potionProntaTipo : PotionType.None);
     }
 }

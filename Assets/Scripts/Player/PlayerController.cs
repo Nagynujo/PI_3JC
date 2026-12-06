@@ -156,6 +156,13 @@ public class PlayerController : MonoBehaviour
         }
 
         AtualizarTimersPocoes();
+
+        if (TutorialManager.Instance != null && TutorialManager.Instance.IsOpen)
+        {
+            if (audioPassos != null) audioPassos.SetWalking(false);
+            return;
+        }
+
         HandleMovement();
 
         if (interactAction.WasPressedThisFrame() && currentInteractable != null && !EventModifiers.IsParalyzed)

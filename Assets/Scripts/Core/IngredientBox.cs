@@ -20,6 +20,7 @@ public class IngredientBox : MonoBehaviour, IInteractable
 
         
         player.PickUpIngredient(ingredient);
+        TutorialManager.NotificarAcao("pegar_ingrediente");
         Debug.Log("Player pegou ingrediente");
     }
 

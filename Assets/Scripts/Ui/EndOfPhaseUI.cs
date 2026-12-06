@@ -191,6 +191,9 @@ public class EndOfPhaseUI : MonoBehaviour
     public void VoltarAoMenu()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(nomeCenaMenu);
+        string cenaDestino = nomeCenaMenu;
+        if (!Application.CanStreamedLevelBeLoaded(cenaDestino) && Application.CanStreamedLevelBeLoaded("Menu"))
+            cenaDestino = "Menu";
+        SceneManager.LoadScene(cenaDestino);
     }
 }

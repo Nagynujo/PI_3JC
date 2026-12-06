@@ -12,7 +12,10 @@ public class PauseManager : MonoBehaviour
     public AudioSource somClique; // Arraste o AudioSource com o som de clique/bolhas
 
     [Tooltip("Nome exato da cena do menu inicial/seleção de fase, igual aparece em File > Build Settings")]
-    public string nomeCenaMenu = "MainMenu";
+    public string nomeCenaMenu = "Menu";
+
+    public static bool EstaPausado { get; private set; }
+    public static event System.Action<bool> OnPauseMudou;
 
     private InputAction pauseAction;
     private bool pausado;
@@ -38,6 +41,8 @@ public class PauseManager : MonoBehaviour
     {
         // Por segurança: se esse objeto for destruído enquanto pausado
         // (trocar de cena, etc), não deixa o jogo travado em timeScale 0.
+        EstaPausado = false;
+        OnPauseMudou?.Invoke(false);
         Time.timeScale = 1f;
     }
 
@@ -55,14 +60,17 @@ public class PauseManager : MonoBehaviour
     public void Pausar()
     {
         pausado = true;
+        EstaPausado = true;
         if (painelPause != null) painelPause.SetActive(true);
         Time.timeScale = 0f;
+        OnPauseMudou?.Invoke(true);
     }
 
     public void Despausar()
     {
         TocarSom();
         pausado = false;
+        EstaPausado = false;
         if (painelPause != null) painelPause.SetActive(false);
         if (painelSettings != null)
         {
@@ -71,6 +79,7 @@ public class PauseManager : MonoBehaviour
             painelSettings.SetActive(false);
         }
         Time.timeScale = 1f;
+        OnPauseMudou?.Invoke(false);
     }
 
     /// <summary>Chame no OnClick do botão "Continuar".</summary>
@@ -96,6 +105,9 @@ public class PauseManager : MonoBehaviour
     public void ReiniciarFase()
     {
         TocarSom();
+        EstaPausado = false;
+        OnPauseMudou?.Invoke(false);
+        FaseSaveManager.LimparProgressoAtual();
         Time.timeScale = 1f;
         Scene cenaAtual = SceneManager.GetActiveScene();
         SceneManager.LoadScene(cenaAtual.name);
@@ -105,8 +117,16 @@ public class PauseManager : MonoBehaviour
     public void VoltarAoMenu()
     {
         TocarSom();
+        FaseSaveManager.SalvarAgora();
+        EstaPausado = false;
+        OnPauseMudou?.Invoke(false);
         Time.timeScale = 1f;
-        SceneManager.LoadScene(nomeCenaMenu);
+
+        string cenaDestino = nomeCenaMenu;
+        if (!Application.CanStreamedLevelBeLoaded(cenaDestino) && Application.CanStreamedLevelBeLoaded("Menu"))
+            cenaDestino = "Menu";
+
+        SceneManager.LoadScene(cenaDestino);
     }
 
     private void TocarSom()

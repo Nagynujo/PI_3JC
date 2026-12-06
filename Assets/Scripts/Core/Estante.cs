@@ -45,6 +45,7 @@ public class Estante : MonoBehaviour, IInteractable
     private IngredientBase pocaoHover;
 
     public int Quantidade => pocoesGuardadas.Count;
+    public IReadOnlyList<IngredientBase> PocoesGuardadas => pocoesGuardadas;
     public bool EstaCheia => Quantidade >= capacidadeMaxima;
     public bool EstaVazia => Quantidade == 0;
 
@@ -107,6 +108,7 @@ public class Estante : MonoBehaviour, IInteractable
         Reposicionar();
 
         Debug.Log($"Estante: guardou {pocao.potionType} ({Quantidade}/{capacidadeMaxima})");
+        TutorialManager.NotificarAcao("usar_estante");
         OnMudou?.Invoke();
     }
 
@@ -123,6 +125,15 @@ public class Estante : MonoBehaviour, IInteractable
             ? indiceHover
             : EscolherIndiceParaPegar();
         PegarNoIndice(player, indice);
+    }
+
+    public void RestaurarPocao(IngredientBase pocao)
+    {
+        if (pocao == null || EstaCheia) return;
+        pocao.transform.SetParent(transform);
+        pocoesGuardadas.Add(pocao);
+        Reposicionar();
+        OnMudou?.Invoke();
     }
 
     private void PegarNoIndice(PlayerController player, int indice)
