@@ -34,10 +34,12 @@ public class EventPotionTarget : MonoBehaviour, IInteractable
         if (targetEvent.TryResolveWithPotion(held.potionType))
         {
             Debug.Log($"{targetEvent.EventName} resolvido com {held.potionType}");
+            player.TocarConfeteAcerto();
             if (consumePotion) player.ClearHand();
         }
         else
         {
+            player.MostrarAvisoPocaoErrada();
             Debug.Log($"{held.potionType} não resolve {targetEvent.EventName}");
         }
     }

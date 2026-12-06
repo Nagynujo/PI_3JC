@@ -16,7 +16,7 @@ public class GameManager : MonoBehaviour
     [Tooltip("Pontuação mínima pra ganhar 2 estrelas. Abaixo disso, 1 estrela.")]
     public int pontuacaoPara2Estrelas = 300;
     [Tooltip("Pontuação mínima pra ganhar 3 estrelas.")]
-    public int pontuacaoPara3Estrelas = 600;
+    public int pontuacaoPara3Estrelas = 900;
 
     [Header("Estado (só leitura, pra debug)")]
     public float tempoRestante;
@@ -36,10 +36,13 @@ public class GameManager : MonoBehaviour
     }
 
     private ScoreManager scoreManager;
+    private int ultimoSegundoNotificado = -1;
 
     void Start()
     {
         tempoRestante = duracaoDaFase;
+        ultimoSegundoNotificado = Mathf.CeilToInt(tempoRestante);
+        OnTempoAtualizado?.Invoke(tempoRestante);
 
         if (ScoreManager.Instance != null)
         {
@@ -67,7 +70,12 @@ public class GameManager : MonoBehaviour
         if (faseAcabou) return;
 
         tempoRestante -= Time.deltaTime;
-        OnTempoAtualizado?.Invoke(tempoRestante);
+        int segundoAtual = Mathf.CeilToInt(Mathf.Max(0f, tempoRestante));
+        if (segundoAtual != ultimoSegundoNotificado)
+        {
+            ultimoSegundoNotificado = segundoAtual;
+            OnTempoAtualizado?.Invoke(tempoRestante);
+        }
 
         if (tempoRestante <= 0f)
         {

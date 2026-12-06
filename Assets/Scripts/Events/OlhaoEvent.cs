@@ -29,6 +29,8 @@ public class OlhaoEvent : GameEventBase
     public float range = 10f;
     public float lightIntensity = 3f;
     public Color lightColor = new Color(1f, 0.92f, 0.6f);
+    public Color paralyzeLightColor = new Color(1f, 0.15f, 0.15f);
+    public Color paralyzeConeColor = new Color(1f, 0.15f, 0.15f, 0.32f);
 
     [Header("Varredura")]
     [Tooltip("Graus por segundo.")] public float scanSpeed = 55f;
@@ -63,6 +65,7 @@ public class OlhaoEvent : GameEventBase
     private Vector3 eyeScale;
     private Coroutine main, scan, paralysis;
     private float nextParalysisAllowed;
+    private bool isRed;
 
     private void Awake()
     {
@@ -124,7 +127,7 @@ public class OlhaoEvent : GameEventBase
             scannerLight.type = LightType.Spot; scannerLight.spotAngle = coneAngle;
             scannerLight.range = range; scannerLight.color = lightColor; scannerLight.intensity = 0f;
         }
-        if (coneVisual != null) { coneVisual.Rebuild(range, coneAngle); coneVisual.gameObject.SetActive(true); }
+        if (coneVisual != null) { coneVisual.ResetColor(); coneVisual.Rebuild(range, coneAngle); coneVisual.gameObject.SetActive(true); }
 
         if (detector == null)
         {   // detecção embutida: sem configuração extra no Inspector
@@ -137,6 +140,8 @@ public class OlhaoEvent : GameEventBase
         detector.TargetEntered -= OnScanned;
         detector.TargetEntered += OnScanned;
         nextParalysisAllowed = 0f;
+        isRed = false;
+        SetScannerRed(false);
 
         for (float e = 0f; e < appearDuration; e += Time.deltaTime)
         {
@@ -212,6 +217,7 @@ public class OlhaoEvent : GameEventBase
     private IEnumerator ParalyzePlayer()
     {
         EventModifiers.SetParalyzed(this, true);
+        SetScannerRed(true);
         if (paralysisIndicator != null) paralysisIndicator.SetActive(true);
         yield return new WaitForSeconds(Random.Range(paralysisDurationMin, Mathf.Max(paralysisDurationMin, paralysisDurationMax)));
         ReleasePlayer();
@@ -222,8 +228,22 @@ public class OlhaoEvent : GameEventBase
         if (paralysis != null) StopCoroutine(paralysis);
         paralysis = null;
         EventModifiers.SetParalyzed(this, false);
+        SetScannerRed(false);
         if (paralysisIndicator != null) paralysisIndicator.SetActive(false);
         nextParalysisAllowed = Time.time + paralysisCooldown;
+    }
+
+    private void SetScannerRed(bool red)
+    {
+        isRed = red;
+        if (scannerLight != null)
+            scannerLight.color = red ? paralyzeLightColor : lightColor;
+
+        if (coneVisual != null)
+        {
+            if (red) coneVisual.SetColor(paralyzeConeColor);
+            else coneVisual.ResetColor();
+        }
     }
 
     protected override IEnumerator OnResolving()
@@ -257,6 +277,7 @@ public class OlhaoEvent : GameEventBase
 
     private void Hide()
     {
+        SetScannerRed(false);
         if (potionTarget != null) potionTarget.SetActive(false);
         if (detector != null) { detector.detectionEnabled = false; detector.TargetEntered -= OnScanned; }
         if (coneVisual != null) coneVisual.gameObject.SetActive(false);

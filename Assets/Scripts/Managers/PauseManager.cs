@@ -23,7 +23,12 @@ public class PauseManager : MonoBehaviour
         pauseAction.AddBinding("<Gamepad>/start");
 
         if (painelPause != null) painelPause.SetActive(false);
-        if (painelSettings != null) painelSettings.SetActive(false);
+        if (painelSettings != null)
+        {
+            SettingsUI settings = painelSettings.GetComponent<SettingsUI>();
+            if (settings != null) settings.Inicializar();
+            painelSettings.SetActive(false);
+        }
     }
 
     void OnEnable() => pauseAction.Enable();
@@ -38,6 +43,8 @@ public class PauseManager : MonoBehaviour
 
     void Update()
     {
+        if (ComicCutscene.EstaAtiva) return;
+
         if (pauseAction.WasPressedThisFrame())
         {
             if (pausado) Despausar();
@@ -57,7 +64,12 @@ public class PauseManager : MonoBehaviour
         TocarSom();
         pausado = false;
         if (painelPause != null) painelPause.SetActive(false);
-        if (painelSettings != null) painelSettings.SetActive(false);
+        if (painelSettings != null)
+        {
+            SettingsUI settings = painelSettings.GetComponent<SettingsUI>();
+            if (settings != null) settings.Inicializar();
+            painelSettings.SetActive(false);
+        }
         Time.timeScale = 1f;
     }
 

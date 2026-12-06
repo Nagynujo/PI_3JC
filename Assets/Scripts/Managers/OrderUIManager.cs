@@ -39,6 +39,7 @@ public class OrderUIManager : MonoBehaviour
     public AudioClip somNovoPedido;
 
     private readonly List<Order> pedidosNaOrdem = new List<Order>();
+    private readonly List<OrderSlotUI> slotsNaOrdem = new List<OrderSlotUI>();
     private readonly Dictionary<Order, OrderSlotUI> slots = new Dictionary<Order, OrderSlotUI>();
 
     void Start()
@@ -70,10 +71,14 @@ public class OrderUIManager : MonoBehaviour
 
     void Update()
     {
-        // Agora TODOS os pedidos visíveis mostram o cronômetro rodando, não só o mais antigo.
-        foreach (Order pedido in pedidosNaOrdem)
+        int count = pedidosNaOrdem.Count;
+        if (count == 0) return;
+
+        for (int i = 0; i < count; i++)
         {
-            if (slots.TryGetValue(pedido, out OrderSlotUI slot) && slot != null)
+            Order pedido = pedidosNaOrdem[i];
+            OrderSlotUI slot = slotsNaOrdem[i];
+            if (slot != null)
             {
                 slot.AtualizarProgresso(pedido.Progresso01, pedido.tempoRestante);
             }
@@ -90,6 +95,7 @@ public class OrderUIManager : MonoBehaviour
         slot.Configurar(GetIcone(pedido.tipo), PotionNomes.EmPortugues(pedido.tipo));
         slots[pedido] = slot;
         pedidosNaOrdem.Add(pedido);
+        slotsNaOrdem.Add(slot);
 
         if (tocarSom && audioSource != null && somNovoPedido != null)
             audioSource.PlayOneShot(somNovoPedido);
@@ -105,7 +111,12 @@ public class OrderUIManager : MonoBehaviour
             if (slot != null) Destroy(slot.gameObject);
             slots.Remove(pedido);
         }
-        pedidosNaOrdem.Remove(pedido);
+        int idx = pedidosNaOrdem.IndexOf(pedido);
+        if (idx >= 0)
+        {
+            pedidosNaOrdem.RemoveAt(idx);
+            slotsNaOrdem.RemoveAt(idx);
+        }
 
         ReconstruirFileira();
     }

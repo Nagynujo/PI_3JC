@@ -24,7 +24,13 @@ public class LevelSelectManager : MonoBehaviour
         public GameObject cadeado;
         [Tooltip("Opcional - texto tipo '2/3' com as estrelas já conquistadas nessa fase")]
         public TextMeshProUGUI textoEstrelas;
+        [Tooltip("Opcional - 3 imagens de estrela exibidas no card da fase")]
+        public Image[] iconesEstrelas;
     }
+
+    [Header("Sprites de Estrelas (opcional)")]
+    public Sprite estrelaPreenchida;
+    public Sprite estrelaVazia;
 
     public List<FaseInfo> fases = new List<FaseInfo>();
 
@@ -46,6 +52,24 @@ public class LevelSelectManager : MonoBehaviour
 
             int estrelasDessaFase = ProgressoSalvo.ObterEstrelas(fase.idFase);
             if (fase.textoEstrelas != null) fase.textoEstrelas.text = $"{estrelasDessaFase}/3";
+
+            if (fase.iconesEstrelas != null)
+            {
+                for (int i = 0; i < fase.iconesEstrelas.Length; i++)
+                {
+                    if (fase.iconesEstrelas[i] == null) continue;
+                    bool preenchida = i < estrelasDessaFase;
+                    if (estrelaPreenchida != null && estrelaVazia != null)
+                    {
+                        fase.iconesEstrelas[i].sprite = preenchida ? estrelaPreenchida : estrelaVazia;
+                        fase.iconesEstrelas[i].color = Color.white;
+                    }
+                    else
+                    {
+                        fase.iconesEstrelas[i].color = preenchida ? new Color(1f, 0.85f, 0.3f, 1f) : new Color(1f, 1f, 1f, 0.25f);
+                    }
+                }
+            }
 
             estrelasAcumuladas += estrelasDessaFase;
         }
@@ -74,5 +98,10 @@ public class LevelSelectManager : MonoBehaviour
         }
 
         SceneManager.LoadScene(fase.nomeCena);
+    }
+
+    public void VoltarParaMenu()
+    {
+        SceneManager.LoadScene("Menu");
     }
 }

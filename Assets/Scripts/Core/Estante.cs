@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Estante que guarda até 'capacidadeMaxima' poções engarrafadas (padrão: 3).
@@ -30,6 +31,19 @@ public class Estante : MonoBehaviour, IInteractable
     [Header("Estado (só leitura, pra debug)")]
     public List<IngredientBase> pocoesGuardadas = new List<IngredientBase>();
 
+    [Header("Seleção com o Mouse")]
+    [Tooltip("Distância máxima do raio do mouse até a garrafa para selecionar.")]
+    public float raioSelecaoMouse = 0.42f;
+    [Tooltip("Distância máxima do jogador para pegar clicando com o mouse.")]
+    public float distanciaMaximaClique = 3.2f;
+
+    private static readonly int OutlineStrengthId = Shader.PropertyToID("_OutlineStrength");
+    private MaterialPropertyBlock propBlock;
+    private Camera cam;
+    private PlayerController playerRef;
+    private int indiceHover = -1;
+    private IngredientBase pocaoHover;
+
     public int Quantidade => pocoesGuardadas.Count;
     public bool EstaCheia => Quantidade >= capacidadeMaxima;
     public bool EstaVazia => Quantidade == 0;
@@ -46,6 +60,9 @@ public class Estante : MonoBehaviour, IInteractable
     void Awake()
     {
         if (capacidadeMaxima < 1) capacidadeMaxima = 1;
+        propBlock = new MaterialPropertyBlock();
+        cam = Camera.main;
+        playerRef = FindFirstObjectByType<PlayerController>();
 
         if (pontosDasPocoes == null || pontosDasPocoes.Count < capacidadeMaxima)
         {
@@ -102,8 +119,19 @@ public class Estante : MonoBehaviour, IInteractable
             return;
         }
 
-        int indice = EscolherIndiceParaPegar();
+        int indice = (indiceHover >= 0 && indiceHover < pocoesGuardadas.Count)
+            ? indiceHover
+            : EscolherIndiceParaPegar();
+        PegarNoIndice(player, indice);
+    }
+
+    private void PegarNoIndice(PlayerController player, int indice)
+    {
+        if (indice < 0 || indice >= pocoesGuardadas.Count) return;
+
         IngredientBase pocao = pocoesGuardadas[indice];
+        if (pocao == pocaoHover) LimparHover();
+
         pocoesGuardadas.RemoveAt(indice);
 
         pocao.transform.SetParent(null);
@@ -112,6 +140,97 @@ public class Estante : MonoBehaviour, IInteractable
 
         Debug.Log($"Estante: pegou {pocao.potionType} ({Quantidade}/{capacidadeMaxima})");
         OnMudou?.Invoke();
+    }
+
+    private void Update()
+    {
+        if (pocoesGuardadas.Count == 0)
+        {
+            if (pocaoHover != null) LimparHover();
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        if (mouse == null) return;
+
+        if (cam == null) cam = Camera.main;
+        if (cam == null) return;
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        int novoIndice = EncontrarPocaoSobOMouse(ray);
+
+        if (novoIndice != indiceHover)
+        {
+            LimparHover();
+            indiceHover = novoIndice;
+            if (indiceHover >= 0 && indiceHover < pocoesGuardadas.Count)
+            {
+                pocaoHover = pocoesGuardadas[indiceHover];
+                AplicarOutline(pocaoHover, 1f);
+            }
+        }
+
+        if (indiceHover >= 0 && mouse.leftButton.wasPressedThisFrame)
+        {
+            if (playerRef == null) playerRef = FindFirstObjectByType<PlayerController>();
+            if (playerRef != null && playerRef.HeldIngredient == null && !EventModifiers.IsParalyzed)
+            {
+                float dist = (playerRef.transform.position - transform.position).sqrMagnitude;
+                if (dist <= distanciaMaximaClique * distanciaMaximaClique)
+                {
+                    PegarNoIndice(playerRef, indiceHover);
+                }
+            }
+        }
+    }
+
+    private int EncontrarPocaoSobOMouse(Ray ray)
+    {
+        int melhor = -1;
+        float menorDistSqr = raioSelecaoMouse * raioSelecaoMouse;
+
+        for (int i = 0; i < pocoesGuardadas.Count; i++)
+        {
+            IngredientBase pocao = pocoesGuardadas[i];
+            if (pocao == null) continue;
+
+            // Distância perpendicular do centro da garrafa até o raio do mouse
+            Vector3 toItem = pocao.transform.position - ray.origin;
+            float proj = Vector3.Dot(toItem, ray.direction);
+            if (proj < 0f) continue;
+
+            Vector3 closest = ray.origin + ray.direction * proj;
+            float dSqr = (pocao.transform.position - closest).sqrMagnitude;
+            if (dSqr < menorDistSqr)
+            {
+                menorDistSqr = dSqr;
+                melhor = i;
+            }
+        }
+
+        return melhor;
+    }
+
+    private void AplicarOutline(IngredientBase pocao, float valor)
+    {
+        if (pocao == null) return;
+        Renderer rend = pocao.GetComponent<Renderer>();
+        if (rend == null) return;
+
+        if (propBlock == null) propBlock = new MaterialPropertyBlock();
+        rend.GetPropertyBlock(propBlock);
+        propBlock.SetFloat(OutlineStrengthId, valor);
+        rend.SetPropertyBlock(propBlock);
+    }
+
+    private void LimparHover()
+    {
+        if (pocaoHover != null)
+        {
+            AplicarOutline(pocaoHover, 0f);
+            pocaoHover = null;
+        }
+        indiceHover = -1;
     }
 
     /// <summary>

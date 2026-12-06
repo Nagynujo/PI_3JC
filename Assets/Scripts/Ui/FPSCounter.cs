@@ -11,7 +11,7 @@ public class FPSCounter : MonoBehaviour
 
     private static FPSCounter instance;
 
-    private bool visivel = true;
+    private bool visivel = false;
     private float tempoAcumulado;
     private int framesAcumulados;
     private string textoFPS = "FPS: --";

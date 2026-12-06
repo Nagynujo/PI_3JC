@@ -13,12 +13,16 @@ public class GameEventManager : MonoBehaviour
     [SerializeField] private List<GameEventBase> events = new List<GameEventBase>();
 
     [Header("Intervalo entre eventos no início da fase (segundos de jogo)")]
-    [SerializeField, Min(0f)] private float minInterval = 35f;
-    [SerializeField, Min(0f)] private float maxInterval = 50f;
+    [SerializeField, Min(0f)] private float minInterval = 18f;
+    [SerializeField, Min(0f)] private float maxInterval = 28f;
 
     [Header("Intervalo perto do fim da fase (diminui conforme o tempo acaba)")]
-    [SerializeField, Min(0f)] private float minIntervalFimDaFase = 14f;
-    [SerializeField, Min(0f)] private float maxIntervalFimDaFase = 22f;
+    [SerializeField, Min(0f)] private float minIntervalFimDaFase = 8f;
+    [SerializeField, Min(0f)] private float maxIntervalFimDaFase = 14f;
+
+    [Header("Sobreposição de contratempos")]
+    [Tooltip("Quantidade de contratempos que precisam ser ativados antes de permitir sobreposição (Ratos + Gelo ou Ratos + Olhão).")]
+    [SerializeField, Min(0)] private int contratemposAntesDeSobrepor = 3;
     [SerializeField] private bool autoStart = true;
     [Tooltip("Se ativo, o 1º contratempo só começa a contar depois que o jogador entregar o 1º pedido.")]
     [SerializeField] private bool aguardarPrimeiroPedidoEntregue = true;
@@ -28,14 +32,16 @@ public class GameEventManager : MonoBehaviour
 
     private GameManager gm;
     private OrderManager om;
-    private GameEventBase currentEvent;
+    private readonly List<GameEventBase> activeEvents = new List<GameEventBase>();
+    private int eventosAtivadosCount;
     private bool running;
     private bool primeiroPedidoEntregue;
     private float timer;
     private readonly List<GameEventBase> candidates = new List<GameEventBase>();
 
-    public GameEventBase CurrentEvent => currentEvent;
-    public bool HasActiveEvent => currentEvent != null;
+    public GameEventBase CurrentEvent => activeEvents.Count > 0 ? activeEvents[0] : null;
+    public bool HasActiveEvent => activeEvents.Count > 0;
+    public IReadOnlyList<GameEventBase> ActiveEvents => activeEvents;
     public event System.Action<GameEventBase> EventStarted;
     public event System.Action<GameEventBase> EventEnded;
 
@@ -94,7 +100,7 @@ public class GameEventManager : MonoBehaviour
         if (primeiroPedidoEntregue) return;
         primeiroPedidoEntregue = true;
         if (om != null) om.OnPedidoEntregue -= HandlePrimeiroPedidoEntregue;
-        if (running && currentEvent == null)
+        if (running && activeEvents.Count == 0)
         {
             timer = atrasoAposPrimeiroPedido;
             if (debugLogs) Debug.Log($"[GameEventManager] 1º pedido entregue! 1º contratempo em {timer:0.0}s.");
@@ -105,8 +111,9 @@ public class GameEventManager : MonoBehaviour
 
     private void Update()
     {
-        // Enquanto há evento ativo (ou esperando a 1ª entrega), o sistema só espera.
-        if (!running || !primeiroPedidoEntregue || currentEvent != null) return;
+        if (!running || !primeiroPedidoEntregue) return;
+        if (activeEvents.Count > 0 && eventosAtivadosCount < contratemposAntesDeSobrepor) return;
+
         timer -= Time.deltaTime;
         if (timer <= 0f) TryStartRandomEvent();
     }
@@ -116,6 +123,7 @@ public class GameEventManager : MonoBehaviour
     {
         if (gm != null && gm.faseAcabou) return;
         running = true;
+        eventosAtivadosCount = 0;
         ScheduleNext();
     }
 
@@ -123,31 +131,66 @@ public class GameEventManager : MonoBehaviour
     public void StopSystem()
     {
         running = false;
-        var e = currentEvent;
-        if (e != null) e.ForceEnd();
-        currentEvent = null;
+        for (int i = activeEvents.Count - 1; i >= 0; i--)
+        {
+            var e = activeEvents[i];
+            if (e != null) e.ForceEnd();
+        }
+        activeEvents.Clear();
     }
 
     public bool TryStartRandomEvent()
     {
-        if (currentEvent != null) return false; // exclusividade
+        bool podeSobrepor = eventosAtivadosCount >= contratemposAntesDeSobrepor;
+        if (activeEvents.Count > 0 && !podeSobrepor) return false;
 
         candidates.Clear();
-        foreach (var e in events)
-            if (e != null && e.isActiveAndEnabled && !e.IsBusy) candidates.Add(e);
-
-        if (candidates.Count == 0) { ScheduleNext(); return false; }
-
-        var chosen = candidates[Random.Range(0, candidates.Count)]; // pode repetir o anterior
-        currentEvent = chosen; // marca ANTES de ativar: bloqueia chamadas reentrantes
-        if (!chosen.TryActivate())
+        for (int i = 0; i < events.Count; i++)
         {
-            currentEvent = null;
+            var e = events[i];
+            if (e == null || !e.isActiveAndEnabled || e.IsBusy) continue;
+            if (!PodeCoexistirComAtivos(e)) continue;
+            candidates.Add(e);
+        }
+
+        if (candidates.Count == 0)
+        {
             ScheduleNext();
             return false;
         }
+
+        var chosen = candidates[Random.Range(0, candidates.Count)];
+        activeEvents.Add(chosen); // marca ANTES de ativar: bloqueia chamadas reentrantes
+        if (!chosen.TryActivate())
+        {
+            activeEvents.Remove(chosen);
+            ScheduleNext();
+            return false;
+        }
+
+        eventosAtivadosCount++;
+        if (eventosAtivadosCount >= contratemposAntesDeSobrepor)
+            ScheduleNext();
+
         EventStarted?.Invoke(chosen);
-        if (debugLogs) Debug.Log($"[GameEventManager] Contratempo iniciado: {chosen.EventName}");
+        if (debugLogs) Debug.Log($"[GameEventManager] Contratempo iniciado ({eventosAtivadosCount}): {chosen.EventName}");
+        return true;
+    }
+
+    private bool PodeCoexistirComAtivos(GameEventBase candidato)
+    {
+        for (int i = 0; i < activeEvents.Count; i++)
+        {
+            var ativo = activeEvents[i];
+            if (ativo == null) continue;
+
+            // Olhão e Gelo nunca podem ficar ativos ao mesmo tempo; apenas Ratos pode sobrepor.
+            if ((candidato is OlhaoEvent && ativo is IcedEvent) ||
+                (candidato is IcedEvent && ativo is OlhaoEvent))
+            {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -157,15 +200,21 @@ public class GameEventManager : MonoBehaviour
     /// </summary>
     public bool TryResolveCurrent(PotionType potion)
     {
-        return currentEvent != null && currentEvent.TryResolveWithPotion(potion);
+        for (int i = activeEvents.Count - 1; i >= 0; i--)
+        {
+            var e = activeEvents[i];
+            if (e != null && e.TryResolveWithPotion(potion))
+                return true;
+        }
+        return false;
     }
 
     private void HandleEnded(GameEventBase e)
     {
-        if (e != currentEvent) return; // um evento nunca libera outro
-        currentEvent = null;
+        if (!activeEvents.Remove(e)) return;
         EventEnded?.Invoke(e);
-        ScheduleNext();
+        if (activeEvents.Count == 0 || eventosAtivadosCount < contratemposAntesDeSobrepor)
+            ScheduleNext();
         if (debugLogs) Debug.Log($"[GameEventManager] Contratempo encerrado: {e.EventName}. Próximo em {timer:0.0}s.");
     }
 

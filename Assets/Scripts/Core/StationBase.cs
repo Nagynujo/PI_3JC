@@ -26,7 +26,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
     private PlayerController jogadorAtual;
     private float tempoSegurando;
 
-    public bool EstaEmAndamento => estaProcessando;
+    public bool EstaEmAndamento => estaProcessando || (estaOcupada && itemAtual != null && !itemAtual.EstaProcessado && progresso > 0f);
     public float Progresso01 => progresso;
 
     public virtual void Interact(PlayerController player)
@@ -44,7 +44,6 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         {
             estaProcessando = true;
             jogadorAtual = player;
-            tempoSegurando = 0f;
             jogadorAtual.SetInteractingAnimation(true);
 
             if (audioProcesso != null)
@@ -86,10 +85,10 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         if (held.tipoDeProcesso == tipoAceito)
         {
             itemAtual = player.ReleaseHand();
-            // O SetParent dispara OnTransformParentChanged no IngredientScale,
-            // que recalcula a escala usando a IngredientScaleZone desta estação.
-            itemAtual.transform.SetParent(transform);
+            IngredientBase.IgualarEscalaDaMao(itemAtual, player.HandSlotTransform);
             PosicionarItemNaBancada(itemAtual);
+            tempoSegurando = 0f;
+            progresso = 0f;
             estaOcupada = true;
             Debug.Log($"{gameObject.name} recebeu {itemAtual.name}");
         }
@@ -143,13 +142,9 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         }
         else
         {
-
-            Debug.Log($"{gameObject.name}: soltou cedo demais, tenta de novo");
             estaProcessando = false;
-            progresso = 0f;
             if (jogadorAtual != null) jogadorAtual.SetInteractingAnimation(false);
             jogadorAtual = null;
-            tempoSegurando = 0f;
 
             if (audioProcesso != null)
             {
@@ -172,6 +167,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         }
 
         itemAtual.MarcarComoProcessado();
+        IngredientBase.IgualarEscalaDaMao(itemAtual, null);
         PosicionarItemNaBancada(itemAtual);
         Debug.Log($"{gameObject.name}: {itemAtual.name} processado!");
     }

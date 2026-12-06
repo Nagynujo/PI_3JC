@@ -11,7 +11,6 @@ public class PauseSettingsTransition : MonoBehaviour
     [Header("Videos")]
     [SerializeField] private VideoClip videoPause;
     [SerializeField] private VideoClip videoSettingsEntrada;
-    [SerializeField] private VideoClip videoSettingsSaida;
 
     [Header("Velocidade das Transicoes")]
     [Range(0.1f, 2f)]
@@ -23,8 +22,9 @@ public class PauseSettingsTransition : MonoBehaviour
     [SerializeField] private GameObject botaoRetry;
     [SerializeField] private GameObject botaoMainMenu;
 
-    [Header("Botao Back do Settings")]
+    [Header("Botao Back e Painel do Settings")]
     [SerializeField] private GameObject botaoBackSettings;
+    [SerializeField] private GameObject painelSettings;
 
     [Header("Ao terminar de voltar")]
     [SerializeField] private UnityEvent aoFinalizarVolta;
@@ -33,8 +33,7 @@ public class PauseSettingsTransition : MonoBehaviour
     {
         Pause,
         AbrindoSettings,
-        SettingsAberto,
-        FechandoSettings
+        SettingsAberto
     }
 
     private Estado estado = Estado.Pause;
@@ -43,7 +42,14 @@ public class PauseSettingsTransition : MonoBehaviour
 
     private void Awake()
     {
+        if (painelSettings == null)
+        {
+            SettingsUI ui = FindFirstObjectByType<SettingsUI>(FindObjectsInactive.Include);
+            if (ui != null) painelSettings = ui.gameObject;
+        }
+
         MostrarBotaoBack(false);
+        MostrarPainelSettings(false);
 
         if (videoPlayerPause == null)
         {
@@ -65,10 +71,43 @@ public class PauseSettingsTransition : MonoBehaviour
         videoPlayerPause.loopPointReached += VideoTerminou;
     }
 
+    private void OnEnable()
+    {
+        if (estado == Estado.Pause)
+        {
+            MostrarBotaoBack(false);
+            MostrarPainelSettings(false);
+        }
+    }
+
+    private void OnDisable()
+    {
+        // Se o menu de pause for fechado (ex: apertou ESC durante a abertura do Settings),
+        // reseta o estado para não ativar o botão Back depois ao reabrir.
+        if (estado != Estado.Pause)
+        {
+            estado = Estado.Pause;
+            MostrarBotaoBack(false);
+            MostrarPainelSettings(false);
+            MostrarBotoesPause(true);
+            if (videoPlayerPause != null && videoPlayerPause.isActiveAndEnabled && videoPause != null)
+            {
+                videoPlayerPause.Stop();
+                videoPlayerPause.clip = videoPause;
+                videoPlayerPause.isLooping = true;
+                videoPlayerPause.playbackSpeed = velocidadePause;
+            }
+        }
+    }
+
     private void OnDestroy()
     {
         if (videoPlayerPause != null)
+        {
             videoPlayerPause.loopPointReached -= VideoTerminou;
+            videoPlayerPause.Stop();
+            videoPlayerPause.clip = null;
+        }
     }
 
     private bool PrepararVideoPlayer()
@@ -119,54 +158,36 @@ public class PauseSettingsTransition : MonoBehaviour
 
         MostrarBotoesPause(false);
         MostrarBotaoBack(false);
+        MostrarPainelSettings(false);
     }
 
     private void Update()
     {
-        if (videoPlayerPause == null)
+        if (videoPlayerPause == null || estado != Estado.AbrindoSettings)
             return;
 
-        if (estado != Estado.AbrindoSettings &&
-            estado != Estado.FechandoSettings)
-            return;
-
-        VideoClip clipEsperado =
-            estado == Estado.AbrindoSettings
-            ? videoSettingsEntrada
-            : videoSettingsSaida;
-
-        if (clipEsperado == null ||
-            videoPlayerPause.clip != clipEsperado)
+        if (videoSettingsEntrada == null || videoPlayerPause.clip != videoSettingsEntrada)
             return;
 
         bool chegouAoFim = false;
 
         // Verifica o ultimo frame.
         if (videoPlayerPause.frameCount > 0 &&
-            videoPlayerPause.frame >=
-                (long)videoPlayerPause.frameCount - 1)
+            videoPlayerPause.frame >= (long)videoPlayerPause.frameCount - 1)
         {
             chegouAoFim = true;
         }
 
         // Verificacao adicional pelo tempo do video.
-        if (clipEsperado.length > 0 &&
-            videoPlayerPause.time >=
-                clipEsperado.length - 0.03)
+        if (videoSettingsEntrada.length > 0 &&
+            videoPlayerPause.time >= videoSettingsEntrada.length - 0.03)
         {
             chegouAoFim = true;
         }
 
-        if (!chegouAoFim)
-            return;
-
-        if (estado == Estado.AbrindoSettings)
+        if (chegouAoFim)
         {
             CongelarSettings();
-        }
-        else if (estado == Estado.FechandoSettings)
-        {
-            RestaurarPause();
         }
     }
 
@@ -184,36 +205,15 @@ public class PauseSettingsTransition : MonoBehaviour
         }
 
         MostrarBotaoBack(true);
-
-        Debug.Log(
-            "[PauseSettings] Settings aberto. Back ativado."
-        );
+        MostrarPainelSettings(true);
     }
 
     public void VoltarDoSettings()
     {
-        if (estado != Estado.SettingsAberto)
+        if (estado == Estado.Pause)
             return;
 
-        if (videoSettingsSaida == null)
-        {
-            Debug.LogWarning(
-                "[PauseSettings] Video reverso nao configurado!"
-            );
-            return;
-        }
-
-        if (!TocarVideo(videoSettingsSaida, false, velocidade))
-            return;
-
-        estado = Estado.FechandoSettings;
-
-        MostrarBotaoBack(false);
-        MostrarBotoesPause(false);
-
-        Debug.Log(
-            "[PauseSettings] Animacao reversa iniciada."
-        );
+        RestaurarPause();
     }
 
     private bool TocarVideo(
@@ -233,30 +233,30 @@ public class PauseSettingsTransition : MonoBehaviour
 
         videoPlayerPause.Play();
 
-        Debug.Log(
-            "[PauseSettings] Reproduzindo: " + clip.name +
-            " | Loop: " + repetir
-        );
-
         return true;
     }
 
     private void VideoTerminou(VideoPlayer vp)
     {
-        if (estado == Estado.AbrindoSettings)
+        if (estado == Estado.AbrindoSettings && vp.clip == videoSettingsEntrada)
         {
             CongelarSettings();
-        }
-        else if (estado == Estado.FechandoSettings)
-        {
-            RestaurarPause();
         }
     }
 
     private void RestaurarPause()
     {
-        if (estado != Estado.FechandoSettings)
-            return;
+        estado = Estado.Pause;
+
+        MostrarBotaoBack(false);
+        MostrarPainelSettings(false);
+
+        // Fecha o painel de Settings e executa
+        // as funcoes configuradas no Inspector.
+        aoFinalizarVolta?.Invoke();
+
+        // Restaura os botoes originais.
+        MostrarBotoesPause(true);
 
         if (videoPause == null)
         {
@@ -267,26 +267,8 @@ public class PauseSettingsTransition : MonoBehaviour
             return;
         }
 
-        estado = Estado.Pause;
-
-        MostrarBotaoBack(false);
-
-        // Fecha o painel de Settings e executa
-        // as funcoes configuradas no Inspector.
-        aoFinalizarVolta?.Invoke();
-
-        // Restaura os botoes originais.
-        MostrarBotoesPause(true);
-
-        // Restaura explicitamente o video do Pause
-        // com a reproducao em loop ativada.
-        if (TocarVideo(videoPause, true, velocidadePause))
-        {
-            Debug.Log(
-                "[PauseSettings] Pause restaurado com sucesso: " +
-                videoPause.name
-            );
-        }
+        // Restaura instantaneamente o video do Pause em loop.
+        TocarVideo(videoPause, true, velocidadePause);
     }
 
     private void MostrarBotoesPause(bool mostrar)
@@ -308,5 +290,11 @@ public class PauseSettingsTransition : MonoBehaviour
     {
         if (botaoBackSettings != null)
             botaoBackSettings.SetActive(mostrar);
+    }
+
+    private void MostrarPainelSettings(bool mostrar)
+    {
+        if (painelSettings != null)
+            painelSettings.SetActive(mostrar);
     }
 }

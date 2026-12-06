@@ -37,7 +37,10 @@ public class IngredientScale : MonoBehaviour
             ? IngredientScaleSettings.Instance.GlobalScale
             : 1f;
 
-        float target = baseWorldScale * global;
+        IngredientScaleZone zone = GetComponentInParent<IngredientScaleZone>();
+        float zoneMult = zone != null ? zone.Multiplicador : 1f;
+
+        float target = baseWorldScale * global * zoneMult;
         Vector3 parentScale = transform.parent != null ? transform.parent.lossyScale : Vector3.one;
 
         transform.localScale = new Vector3(

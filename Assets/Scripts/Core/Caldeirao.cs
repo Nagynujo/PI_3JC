@@ -30,6 +30,26 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     public PotionColorController liquidColorController;
     public Renderer liquidRenderer;
 
+    [Header("Colher")]
+    [Tooltip("Transform da colher (ou pivô) dentro do caldeirão. Fica parada quando ociosa e gira enquanto mistura.")]
+    public Transform colherTransform;
+    [Tooltip("Partícula branca que circula a colher durante a mistura (se vazio, busca nos filhos de Colher Transform).")]
+    public ParticleSystem particulaColher;
+    [Tooltip("Velocidade de rotação da colher ao misturar (graus por segundo)")]
+    public float velocidadeColher = 240f;
+    [Tooltip("Oscilação suave de inclinação durante a mistura (graus)")]
+    public float inclinacaoMistura = 5f;
+
+    [Header("Flutuação dos Ingredientes")]
+    [Tooltip("Amplitude vertical da flutuação na água (em unidades locais)")]
+    public float flutuarAmplitude = 0.04f;
+    [Tooltip("Velocidade da flutuação (radianos/s)")]
+    public float flutuarVelocidade = 1.6f;
+    [Tooltip("Velocidade de rotação lenta dos ingredientes na água (graus/s)")]
+    public float flutuarRotacaoY = 22f;
+    [Tooltip("Inclinação suave de balanço na água (graus)")]
+    public float flutuarInclinacao = 6f;
+
     [Header("Áudio")]
     [Tooltip("Componente StationAudio deste caldeirão (loop da fervura)")]
     public StationAudio audioFervura;
@@ -45,6 +65,11 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
     private float tempoDecorrido;
     private PotionType potionProntaTipo = PotionType.None;
+    private Quaternion colherRotacaoBase;
+    private bool temColherRotacaoBase;
+    private float anguloColher;
+    private readonly Vector3[] basePosIngrediente = new Vector3[2];
+    private readonly Quaternion[] baseRotIngrediente = new Quaternion[2];
 
     public bool EstaEmAndamento => estaFervendo;
     public float Progresso01 => progresso;
@@ -52,6 +77,17 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     private void Awake()
     {
         InicializarCorLiquido();
+        if (colherTransform != null)
+        {
+            colherRotacaoBase = colherTransform.localRotation;
+            temColherRotacaoBase = true;
+            if (particulaColher == null)
+                particulaColher = colherTransform.GetComponentInChildren<ParticleSystem>(true);
+        }
+        if (particulaColher != null)
+        {
+            particulaColher.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
     }
 
     public void Interact(PlayerController player)
@@ -109,6 +145,11 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
             if (particulaFervura != null)
             {
                 particulaFervura.Play();
+            }
+
+            if (particulaColher != null)
+            {
+                particulaColher.Play();
             }
 
             if (audioFervura != null)
@@ -169,10 +210,17 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
     void Update()
     {
+        if (ingredientesDentro.Count > 0)
+        {
+            AtualizarFlutuacaoIngredientes();
+        }
+
         if (!estaFervendo) return;
 
-        tempoDecorrido += Time.deltaTime * EventModifiers.ActionSpeedMultiplier;
+        float dt = Time.deltaTime * EventModifiers.ActionSpeedMultiplier;
+        tempoDecorrido += dt;
         progresso = Mathf.Clamp01(tempoDecorrido / tempoDeFervura);
+        AtualizarColher(dt);
 
         if (tempoDecorrido >= tempoDeFervura)
         {
@@ -184,6 +232,7 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     {
         estaFervendo = false;
         progresso = 0f;
+        PararColher();
 
         if (particulaFervura != null)
         {
@@ -253,6 +302,35 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
             item.transform.localPosition = new Vector3(deslocamentoX, 0.5f, 0f);
             item.transform.localRotation = Quaternion.identity;
         }
+
+        if (indice >= 0 && indice < basePosIngrediente.Length)
+        {
+            basePosIngrediente[indice] = item.transform.localPosition;
+            baseRotIngrediente[indice] = item.transform.localRotation;
+        }
+    }
+
+    private void AtualizarFlutuacaoIngredientes()
+    {
+        float t = Time.time;
+        int count = Mathf.Min(ingredientesDentro.Count, basePosIngrediente.Length);
+
+        for (int i = 0; i < count; i++)
+        {
+            IngredientBase ing = ingredientesDentro[i];
+            if (ing == null) continue;
+
+            float fase = i * 2.1f;
+            float bobY = Mathf.Sin(t * flutuarVelocidade + fase) * flutuarAmplitude;
+            float tiltX = Mathf.Sin(t * (flutuarVelocidade * 0.75f) + fase) * flutuarInclinacao;
+            float tiltZ = Mathf.Cos(t * (flutuarVelocidade * 0.68f) + fase) * flutuarInclinacao;
+            float rotY = (t * flutuarRotacaoY + i * 90f) % 360f;
+
+            Vector3 basePos = basePosIngrediente[i];
+            Transform tr = ing.transform;
+            tr.localPosition = new Vector3(basePos.x, basePos.y + bobY, basePos.z);
+            tr.localRotation = baseRotIngrediente[i] * Quaternion.Euler(tiltX, rotY, tiltZ);
+        }
     }
 
 
@@ -299,6 +377,35 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
                 liquidColorController = liquidRenderer.gameObject.AddComponent<PotionColorController>();
             liquidColorController.SetLiquidRenderer(liquidRenderer);
         }
+    }
+
+    private void AtualizarColher(float dt)
+    {
+        if (colherTransform == null) return;
+
+        if (!temColherRotacaoBase)
+        {
+            colherRotacaoBase = colherTransform.localRotation;
+            temColherRotacaoBase = true;
+        }
+
+        anguloColher = (anguloColher + velocidadeColher * dt) % 360f;
+        float wobble = inclinacaoMistura != 0f
+            ? Mathf.Sin(tempoDecorrido * 6f) * inclinacaoMistura
+            : 0f;
+
+        colherTransform.localRotation = colherRotacaoBase * Quaternion.Euler(wobble, anguloColher, 0f);
+    }
+
+    private void PararColher()
+    {
+        if (particulaColher != null)
+        {
+            particulaColher.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+
+        if (colherTransform == null || !temColherRotacaoBase) return;
+        colherTransform.localRotation = colherRotacaoBase * Quaternion.Euler(0f, anguloColher, 0f);
     }
 
     private void AtualizarCorLiquido(PotionType tipo)

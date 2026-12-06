@@ -278,7 +278,7 @@ MonoBehaviour:
   idFase: Fase1
   duracaoDaFase: 70
   pontuacaoPara2Estrelas: 250
-  pontuacaoPara3Estrelas: 500
+  pontuacaoPara3Estrelas: 900
   tempoRestante: 0
   faseAcabou: 0
 --- !u!4 &1237553942

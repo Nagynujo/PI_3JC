@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
@@ -20,6 +22,9 @@ public class PlayerController : MonoBehaviour
 
     public IngredientBase HeldIngredient { get; private set; }
     public bool IsInteractKeyHeld => interactAction.IsPressed();
+    public bool SegurandoPocao => HeldIngredient != null && HeldIngredient.estaEngarrafada && HeldIngredient.potionType != PotionType.None;
+    public bool PertoDaEntrega => currentInteractable is DeliveryStation;
+    public Transform HandSlotTransform => handSlot;
 
     private CharacterController controller;
     private MeshFilter handMeshFilter;
@@ -33,9 +38,34 @@ public class PlayerController : MonoBehaviour
     private static readonly int IsInteractingHash = Animator.StringToHash("IsInteracting");
     private static readonly int IsHoldingHash = Animator.StringToHash("IsHolding");
     private float actionAnimTimer;
+    private float ultimoSpeedAnimator = -1f;
+    private float ultimaVelocidadeAnimator = -1f;
+
+    [Header("Efeitos de Poções (U)")]
+    [Tooltip("Duração da opacidade reduzida ao usar poção de Invisibilidade (usa automaticamente o tempo do Olhão na cena, se > 0).")]
+    [SerializeField] private float duracaoInvisibilidade = 20f;
+    [Tooltip("Opacidade da Bruna durante a Invisibilidade.")]
+    [Range(0.1f, 0.9f)]
+    [SerializeField] private float opacidadeInvisibilidade = 0.35f;
+    [Tooltip("Duração do bônus de velocidade ao usar poção Fast (segundos).")]
+    [SerializeField] private float duracaoVelocidadePocao = 7f;
+    [Tooltip("Multiplicador de velocidade ao usar poção Fast.")]
+    [SerializeField] private float multiplicadorVelocidadePocao = 1.65f;
 
     private InputAction moveAction;
     private InputAction interactAction;
+    private InputAction usePotionAction;
+    private PotionPromptUI promptUI;
+    private PotionConfettiVFX confettiVFX;
+
+    private readonly object speedBuffKey = new object();
+    private float speedBuffTimer;
+    private float invisibilidadeTimer;
+    private readonly List<Renderer> brunaRenderers = new List<Renderer>();
+    private readonly List<Material[]> materiaisOriginais = new List<Material[]>();
+    private readonly List<Material[]> materiaisInvisiveis = new List<Material[]>();
+    private readonly List<Material> materiaisCriados = new List<Material>();
+    private bool estaInvisivelVisual;
 
     void Awake()
     {
@@ -73,18 +103,45 @@ public class PlayerController : MonoBehaviour
 
         interactAction = new InputAction("Interact", InputActionType.Button, binding: "<Keyboard>/e");
         interactAction.AddBinding("<Gamepad>/buttonSouth");
+
+        usePotionAction = new InputAction("UsePotion", InputActionType.Button, binding: "<Keyboard>/u");
+
+        promptUI = GetComponent<PotionPromptUI>();
+        if (promptUI == null) promptUI = gameObject.AddComponent<PotionPromptUI>();
+        promptUI.Inicializar(this);
+
+        confettiVFX = GetComponent<PotionConfettiVFX>();
+        if (confettiVFX == null) confettiVFX = gameObject.AddComponent<PotionConfettiVFX>();
+
+        OlhaoEvent olhao = FindFirstObjectByType<OlhaoEvent>(FindObjectsInactive.Include);
+        if (olhao != null && olhao.autoEndAfter > 0f)
+            duracaoInvisibilidade = olhao.autoEndAfter;
+
+        PrepararMateriaisInvisibilidade();
+    }
+
+    private void OnDestroy()
+    {
+        EventModifiers.RemoveAll(speedBuffKey);
+        for (int i = 0; i < materiaisCriados.Count; i++)
+        {
+            if (materiaisCriados[i] != null) Destroy(materiaisCriados[i]);
+        }
+        materiaisCriados.Clear();
     }
 
     void OnEnable()
     {
         moveAction.Enable();
         interactAction.Enable();
+        usePotionAction.Enable();
     }
 
     void OnDisable()
     {
         moveAction.Disable();
         interactAction.Disable();
+        usePotionAction.Disable();
     }
 
     void Update()
@@ -98,12 +155,172 @@ public class PlayerController : MonoBehaviour
             }
         }
 
+        AtualizarTimersPocoes();
         HandleMovement();
 
         if (interactAction.WasPressedThisFrame() && currentInteractable != null && !EventModifiers.IsParalyzed)
         {
             currentInteractable.Interact(this);
         }
+
+        if (usePotionAction.WasPressedThisFrame() && SegurandoPocao && !EventModifiers.IsParalyzed)
+        {
+            UsarPocaoEmContratempo();
+        }
+    }
+
+    private void UsarPocaoEmContratempo()
+    {
+        if (HeldIngredient == null)
+        {
+            promptUI?.MostrarAvisoPocaoErrada();
+            return;
+        }
+
+        PotionType tipo = HeldIngredient.potionType;
+
+        if (tipo == PotionType.Invisibility)
+        {
+            if (GameEventManager.Instance != null)
+                GameEventManager.Instance.TryResolveCurrent(PotionType.Invisibility);
+
+            AtivarInvisibilidadeVisual();
+            PlayActionAnimation(0.5f);
+            confettiVFX?.PlayBurst();
+            ClearHand();
+            return;
+        }
+
+        if (tipo == PotionType.Fast)
+        {
+            AtivarVelocidadePocao();
+            PlayActionAnimation(0.5f);
+            confettiVFX?.PlayBurst();
+            ClearHand();
+            return;
+        }
+
+        if (GameEventManager.Instance != null && GameEventManager.Instance.TryResolveCurrent(tipo))
+        {
+            PlayActionAnimation(0.5f);
+            confettiVFX?.PlayBurst();
+            ClearHand();
+        }
+        else
+        {
+            promptUI?.MostrarAvisoPocaoErrada();
+            Debug.Log($"Nenhum contratempo ativo pode ser removido com {tipo}");
+        }
+    }
+
+    private void AtualizarTimersPocoes()
+    {
+        if (speedBuffTimer > 0f)
+        {
+            speedBuffTimer -= Time.deltaTime;
+            if (speedBuffTimer <= 0f)
+            {
+                speedBuffTimer = 0f;
+                EventModifiers.RemoveAll(speedBuffKey);
+            }
+        }
+
+        if (invisibilidadeTimer > 0f)
+        {
+            invisibilidadeTimer -= Time.deltaTime;
+            if (invisibilidadeTimer <= 0f)
+            {
+                invisibilidadeTimer = 0f;
+                DefinirInvisibilidadeVisual(false);
+            }
+        }
+    }
+
+    private void AtivarVelocidadePocao()
+    {
+        speedBuffTimer = duracaoVelocidadePocao;
+        EventModifiers.SetMove(speedBuffKey, multiplicadorVelocidadePocao);
+    }
+
+    private void AtivarInvisibilidadeVisual()
+    {
+        invisibilidadeTimer = duracaoInvisibilidade;
+        DefinirInvisibilidadeVisual(true);
+    }
+
+    private void DefinirInvisibilidadeVisual(bool ativo)
+    {
+        if (estaInvisivelVisual == ativo) return;
+        estaInvisivelVisual = ativo;
+
+        for (int i = 0; i < brunaRenderers.Count; i++)
+        {
+            Renderer r = brunaRenderers[i];
+            if (r == null) continue;
+            r.sharedMaterials = ativo ? materiaisInvisiveis[i] : materiaisOriginais[i];
+        }
+    }
+
+    private void PrepararMateriaisInvisibilidade()
+    {
+        Renderer[] todos = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < todos.Length; i++)
+        {
+            Renderer r = todos[i];
+            if (r == null || r == handRenderer || r is ParticleSystemRenderer) continue;
+
+            // Mantém o chapéu sempre opaco
+            if (r.name.IndexOf("chapeu", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                r.name.IndexOf("hat", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                continue;
+
+            Material[] orig = r.sharedMaterials;
+            Material[] inv = new Material[orig.Length];
+
+            for (int m = 0; m < orig.Length; m++)
+            {
+                if (orig[m] == null) continue;
+                Material copy = new Material(orig[m]);
+                copy.name = orig[m].name + "_Invis";
+                copy.SetFloat("_Surface", 1f);
+                copy.SetFloat("_Blend", 0f);
+                copy.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                copy.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                copy.SetInt("_ZWrite", 0);
+                copy.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                copy.renderQueue = (int)RenderQueue.Transparent;
+
+                if (copy.HasProperty("_BaseColor"))
+                {
+                    Color c = copy.GetColor("_BaseColor");
+                    c.a = opacidadeInvisibilidade;
+                    copy.SetColor("_BaseColor", c);
+                }
+                else if (copy.HasProperty("_Color"))
+                {
+                    Color c = copy.GetColor("_Color");
+                    c.a = opacidadeInvisibilidade;
+                    copy.SetColor("_Color", c);
+                }
+
+                inv[m] = copy;
+                materiaisCriados.Add(copy);
+            }
+
+            brunaRenderers.Add(r);
+            materiaisOriginais.Add(orig);
+            materiaisInvisiveis.Add(inv);
+        }
+    }
+
+    public void TocarConfeteAcerto()
+    {
+        confettiVFX?.PlayBurst();
+    }
+
+    public void MostrarAvisoPocaoErrada()
+    {
+        promptUI?.MostrarAvisoPocaoErrada();
     }
 
     public void SetInteractingAnimation(bool ativo)
@@ -137,9 +354,18 @@ public class PlayerController : MonoBehaviour
 
         if (animator != null)
         {
-            animator.SetFloat(SpeedHash, inputMagnitude);
+            if (!Mathf.Approximately(ultimoSpeedAnimator, inputMagnitude))
+            {
+                ultimoSpeedAnimator = inputMagnitude;
+                animator.SetFloat(SpeedHash, inputMagnitude);
+            }
             // Evento Iced: animação mais lenta também (1 = normal; sem evento nada muda)
-            animator.speed = EventModifiers.MoveSpeedMultiplier;
+            float mult = EventModifiers.MoveSpeedMultiplier;
+            if (!Mathf.Approximately(ultimaVelocidadeAnimator, mult))
+            {
+                ultimaVelocidadeAnimator = mult;
+                animator.speed = mult;
+            }
         }
 
         if (inputMagnitude > 0.01f)
@@ -163,6 +389,7 @@ public class PlayerController : MonoBehaviour
         HeldIngredient = ingredient;
         handMeshFilter.mesh = ingredient.GetIngredientMesh();
         handRenderer.material = ingredient.GetIngredientMaterial();
+        if (handSlot != null) handSlot.localScale = Vector3.one * ingredient.ObterMultiplicadorEscala();
         ingredient.gameObject.SetActive(false);
         if (animator != null) animator.SetBool(IsHoldingHash, true);
         if (holdVFX != null) holdVFX.SetAtivo(true);
@@ -173,6 +400,7 @@ public class PlayerController : MonoBehaviour
         if (HeldIngredient == null) return;
         handMeshFilter.mesh = HeldIngredient.GetIngredientMesh();
         handRenderer.material = HeldIngredient.GetIngredientMaterial();
+        if (handSlot != null) handSlot.localScale = Vector3.one * HeldIngredient.ObterMultiplicadorEscala();
     }
 
     public IngredientBase ReleaseHand()
@@ -180,6 +408,7 @@ public class PlayerController : MonoBehaviour
         IngredientBase released = HeldIngredient;
         HeldIngredient = null;
         handMeshFilter.mesh = null;
+        if (handSlot != null) handSlot.localScale = Vector3.one;
 
         if (released != null)
             released.gameObject.SetActive(true);
@@ -197,6 +426,7 @@ public class PlayerController : MonoBehaviour
         }
         HeldIngredient = null;
         handMeshFilter.mesh = null;
+        if (handSlot != null) handSlot.localScale = Vector3.one;
         if (animator != null) animator.SetBool(IsHoldingHash, false);
         if (holdVFX != null) holdVFX.SetAtivo(false);
     }

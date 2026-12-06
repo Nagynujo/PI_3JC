@@ -53,4 +53,38 @@ public class IngredientBase : MonoBehaviour
         if (material != null)
             GetComponent<MeshRenderer>().sharedMaterial = material;
     }
+
+    /// <summary>
+    /// Retorna o multiplicador de escala desejado para este item (na mão e na mesa).
+    /// Mantém tamanho padrão (1) para flor crua/cortada, milho moído, garrafas e poções,
+    /// e aumenta os demais ingredientes (crus e processados) para ficarem grandes como a flor.
+    /// </summary>
+    public float ObterMultiplicadorEscala()
+    {
+        if (ehGarrafaVazia || potionType != PotionType.None)
+            return 1f;
+
+        if (kind == IngredientKind.Camomila)
+            return 1f;
+
+        if (kind == IngredientKind.MilhoDePipoca && EstaProcessado)
+            return 1f;
+
+        return 1.8f;
+    }
+
+    /// <summary>
+    /// Desvincula o item de pais com escala não uniforme e aplica a escala padronizada do ingrediente.
+    /// </summary>
+    public static void IgualarEscalaDaMao(IngredientBase item, Transform handSlot)
+    {
+        if (item == null) return;
+
+        Vector3 baseScale = (handSlot != null && handSlot.parent != null)
+            ? handSlot.parent.lossyScale
+            : Vector3.one;
+
+        item.transform.SetParent(null, true);
+        item.transform.localScale = baseScale * item.ObterMultiplicadorEscala();
+    }
 }
