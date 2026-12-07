@@ -130,6 +130,8 @@ public class PotionConfettiVFX : MonoBehaviour
 
             Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) return null;
 
             materialCompartilhado = new Material(shader)
             {

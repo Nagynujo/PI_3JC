@@ -32,10 +32,19 @@ public class PotionPromptUI : MonoBehaviour
         avisoTimer = 5f;
     }
 
+    private GameObject canvasGo;
+
     private void CriarBadges()
     {
-        Canvas canvas = FindFirstObjectByType<Canvas>();
-        if (canvas == null) return;
+        canvasGo = new GameObject("PotionPromptCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        Canvas canvas = canvasGo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 45;
+
+        CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
 
         badgeUsar = CriarBadge(canvas.transform, "PromptUsar_U", "U", "Usar",
             new Color(0.24f, 0.14f, 0.28f, 0.94f), new Color(0.95f, 0.78f, 0.30f, 1f), out rtUsar);
@@ -177,5 +186,6 @@ public class PotionPromptUI : MonoBehaviour
         if (badgeUsar != null) Destroy(badgeUsar);
         if (badgeEntregar != null) Destroy(badgeEntregar);
         if (avisoGo != null) Destroy(avisoGo);
+        if (canvasGo != null) Destroy(canvasGo);
     }
 }

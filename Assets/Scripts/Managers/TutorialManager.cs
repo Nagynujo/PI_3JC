@@ -225,30 +225,30 @@ public class TutorialManager : MonoBehaviour
         if (intro != null && (string.IsNullOrEmpty(intro.title) || intro.title == "Andar" || intro.title == "Bem-vinda à Loja de Poções!" || intro.title == "Bem-vinda!"))
         {
             intro.title = "";
-            intro.description = "Mova-se com WASD e use E para interagir com caixas, bancadas, caldeirão e balcão.\n\nSiga os objetivos acima da barra de pedidos para preparar e entregar sua primeira poção!";
+            intro.description = "Mova-se com WASD e use E para interagir com caixas, bancadas, caldeirão e balcão.\n\nAperte TAB para abrir e fechar o livro de receitas e siga os objetivos acima da barra de pedidos para preparar e entregar sua primeira poção!";
         }
 
         AdicionarPassoSeAusente(
             "intro_mover",
             "",
-            "Mova-se com WASD e use E para interagir com caixas, bancadas, caldeirão e balcão.\n\nSiga os objetivos acima da barra de pedidos para preparar e entregar sua primeira poção!",
+            "Mova-se com WASD e use E para interagir com caixas, bancadas, caldeirão e balcão.\n\nAperte TAB para abrir e fechar o livro de receitas e siga os objetivos acima da barra de pedidos para preparar e entregar sua primeira poção!",
             true);
 
         AdicionarPassoSeAusente(
             "ratos",
-            "Ratos na Loja!",
+            "",
             "Ratos invadiram a loja e podem atrapalhar seu caminho!\n\nPrepare uma poção de VENENO ou ÁCIDO e aperte U perto deles para espantá-los.",
             true);
 
         AdicionarPassoSeAusente(
             "gelo",
-            "Loja Congelada!",
+            "",
             "O frio deixou a Bruna mais lenta!\n\nPrepare uma poção de FOGO e aperte U para derreter o gelo.",
             true);
 
         AdicionarPassoSeAusente(
             "olhao",
-            "O Olhão!",
+            "",
             "O Olhão está patrulhando a loja!\n\nPrepare uma poção de INVISIBILIDADE e aperte U para ficar invisível e evitar ser paralisada.",
             true);
     }

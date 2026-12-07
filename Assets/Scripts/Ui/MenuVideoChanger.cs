@@ -47,12 +47,9 @@ public class MenuVideoChanger : MonoBehaviour
         // 4. Troca e inicia o vídeo de transição
         if (videoPlayer != null && startVideo != null)
         {
-            videoPlayer.Stop();
-            videoPlayer.clip = startVideo;
-            videoPlayer.isLooping = false;
-
             videoPlayer.loopPointReached += CarregarCena;
-            videoPlayer.Play();
+            videoPlayer.errorReceived += OnVideoError;
+            WebGLVideoHelper.PlayClip(videoPlayer, startVideo, false);
         }
         else
         {
@@ -60,9 +57,17 @@ public class MenuVideoChanger : MonoBehaviour
         }
     }
 
+    private void OnVideoError(VideoPlayer vp, string message)
+    {
+        vp.loopPointReached -= CarregarCena;
+        vp.errorReceived -= OnVideoError;
+        CarregarJogoDireto();
+    }
+
     private void CarregarCena(VideoPlayer vp)
     {
         vp.loopPointReached -= CarregarCena;
+        vp.errorReceived -= OnVideoError;
         CarregarJogoDireto();
     }
 

@@ -211,7 +211,8 @@ public class OlhaoEvent : GameEventBase
     private void OnScanned(Transform other)
     {
         if (!IsActive || Time.time < nextParalysisAllowed) return;
-        if (other.GetComponentInParent<PlayerController>() == null) return;
+        PlayerController pc = other.GetComponentInParent<PlayerController>();
+        if (pc == null || pc.EstaInvisivel) return;
         if (paralysis != null) return;
         if (debugLog) Debug.Log("[Olhão] Bruna no cone: paralisada!");
         paralysis = StartCoroutine(ParalyzePlayer());

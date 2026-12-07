@@ -149,9 +149,6 @@ public class RecipeBookUI : MonoBehaviour
         p2Rt.offsetMin = Vector2.zero;
         p2Rt.offsetMax = Vector2.zero;
 
-        CriarTextoLivro(pagina2Go.transform, "TituloContratempos", "CONTRATEMPOS", 52f,
-            new Vector2(0f, 340f), new Vector2(800f, 75f), TextAlignmentOptions.Center);
-
         CriarLinhaContratempo(pagina2Go.transform, "LinhaRatos", iconeRatoProibido, PotionType.Poison, 165f);
         CriarLinhaContratempo(pagina2Go.transform, "LinhaOlhao", iconeOlhaoProibido, PotionType.Invisibility, -25f);
         CriarLinhaContratempo(pagina2Go.transform, "LinhaGelo", iconeGeloProibido, PotionType.Fire, -215f);

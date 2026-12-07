@@ -24,6 +24,7 @@ public class PlayerController : MonoBehaviour
     public bool IsInteractKeyHeld => interactAction.IsPressed();
     public bool SegurandoPocao => HeldIngredient != null && HeldIngredient.estaEngarrafada && HeldIngredient.potionType != PotionType.None;
     public bool PertoDaEntrega => currentInteractable is DeliveryStation;
+    public bool EstaInvisivel => invisibilidadeTimer > 0f;
     public Transform HandSlotTransform => handSlot;
 
     private CharacterController controller;
@@ -349,7 +350,19 @@ public class PlayerController : MonoBehaviour
 
         if (EventModifiers.IsParalyzed)
         {
-            if (animator) { animator.SetFloat(SpeedHash, 0f); animator.speed = 0f; }
+            if (animator != null)
+            {
+                if (!Mathf.Approximately(ultimoSpeedAnimator, 0f))
+                {
+                    ultimoSpeedAnimator = 0f;
+                    animator.SetFloat(SpeedHash, 0f);
+                }
+                if (!Mathf.Approximately(ultimaVelocidadeAnimator, 0f))
+                {
+                    ultimaVelocidadeAnimator = 0f;
+                    animator.speed = 0f;
+                }
+            }
             if (audioPassos != null) audioPassos.SetWalking(false);
             return;
         }

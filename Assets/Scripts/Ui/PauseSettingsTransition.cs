@@ -39,6 +39,7 @@ public class PauseSettingsTransition : MonoBehaviour
     private Estado estado = Estado.Pause;
 
     private float velocidadePause = 1f;
+    private VideoClip clipAtual;
 
     private void Awake()
     {
@@ -92,10 +93,8 @@ public class PauseSettingsTransition : MonoBehaviour
             MostrarBotoesPause(true);
             if (videoPlayerPause != null && videoPlayerPause.isActiveAndEnabled && videoPause != null)
             {
-                videoPlayerPause.Stop();
-                videoPlayerPause.clip = videoPause;
-                videoPlayerPause.isLooping = true;
-                videoPlayerPause.playbackSpeed = velocidadePause;
+                clipAtual = videoPause;
+                WebGLVideoHelper.SetClipOnly(videoPlayerPause, videoPause, true, velocidadePause);
             }
         }
     }
@@ -166,7 +165,7 @@ public class PauseSettingsTransition : MonoBehaviour
         if (videoPlayerPause == null || estado != Estado.AbrindoSettings)
             return;
 
-        if (videoSettingsEntrada == null || videoPlayerPause.clip != videoSettingsEntrada)
+        if (videoSettingsEntrada == null || clipAtual != videoSettingsEntrada)
             return;
 
         bool chegouAoFim = false;
@@ -179,8 +178,9 @@ public class PauseSettingsTransition : MonoBehaviour
         }
 
         // Verificacao adicional pelo tempo do video.
-        if (videoSettingsEntrada.length > 0 &&
-            videoPlayerPause.time >= videoSettingsEntrada.length - 0.03)
+        double duracao = videoPlayerPause.length > 0 ? videoPlayerPause.length : videoSettingsEntrada.length;
+        if (duracao > 0 &&
+            videoPlayerPause.time >= duracao - 0.03)
         {
             chegouAoFim = true;
         }
@@ -224,21 +224,15 @@ public class PauseSettingsTransition : MonoBehaviour
         if (clip == null || !PrepararVideoPlayer())
             return false;
 
-        videoPlayerPause.Stop();
-
-        videoPlayerPause.source = VideoSource.VideoClip;
-        videoPlayerPause.clip = clip;
-        videoPlayerPause.isLooping = repetir;
-        videoPlayerPause.playbackSpeed = velocidadeReproducao;
-
-        videoPlayerPause.Play();
+        clipAtual = clip;
+        WebGLVideoHelper.PlayClip(videoPlayerPause, clip, repetir, velocidadeReproducao);
 
         return true;
     }
 
     private void VideoTerminou(VideoPlayer vp)
     {
-        if (estado == Estado.AbrindoSettings && vp.clip == videoSettingsEntrada)
+        if (estado == Estado.AbrindoSettings && clipAtual == videoSettingsEntrada)
         {
             CongelarSettings();
         }

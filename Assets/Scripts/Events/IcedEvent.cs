@@ -109,7 +109,15 @@ public class IcedEvent : GameEventBase
         t = to; Apply();
     }
 
-    private void Awake() { if (fireTarget != null) fireTarget.SetActive(false); }
+    private void Awake()
+    {
+        if (fireTarget != null)
+        {
+            foreach (var col in fireTarget.GetComponentsInChildren<Collider>(true))
+                col.isTrigger = true;
+            fireTarget.SetActive(false);
+        }
+    }
 
     private void Apply()
     {

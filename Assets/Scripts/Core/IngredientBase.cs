@@ -56,8 +56,9 @@ public class IngredientBase : MonoBehaviour
 
     /// <summary>
     /// Retorna o multiplicador de escala desejado para este item (na mão e na mesa).
-    /// Mantém tamanho padrão (1) para flor crua/cortada, milho moído, garrafas e poções,
-    /// e aumenta os demais ingredientes (crus e processados) para ficarem grandes como a flor.
+    /// Mantém tamanho padrão (1) para flor crua/cortada, garrafas e poções,
+    /// reduz os ingredientes processados (olho cortado, escama moída e milho moído),
+    /// e mantém os demais ingredientes crus maiores.
     /// </summary>
     public float ObterMultiplicadorEscala()
     {
@@ -67,8 +68,14 @@ public class IngredientBase : MonoBehaviour
         if (kind == IngredientKind.Camomila)
             return 1f;
 
-        if (kind == IngredientKind.MilhoDePipoca && EstaProcessado)
-            return 1f;
+        if (EstaProcessado)
+        {
+            if (kind == IngredientKind.MilhoDePipoca)
+                return 0.75f;
+
+            if (kind == IngredientKind.OlhoDeSalamandra || kind == IngredientKind.EscamaDeDragao)
+                return 1.3f;
+        }
 
         return 1.8f;
     }
