@@ -72,7 +72,7 @@ public class TutorialManager : MonoBehaviour
     {
         new GuiaPasso { acaoId = "mover", titulo = "1. Movimentar", instrucao = "Use WASD para andar pela loja." },
         new GuiaPasso { acaoId = "pegar_ingrediente", titulo = "2. Pegar Ingrediente", instrucao = "Vá até uma caixa de ingredientes e aperte E." },
-        new GuiaPasso { acaoId = "preparar_ingrediente", titulo = "3. Cortar ou Moer", instrucao = "Coloque na bancada (E) e segure E até terminar." },
+        new GuiaPasso { acaoId = "preparar_ingrediente", titulo = "3. Cortar ou Moer", instrucao = "Coloque na bancada (E) e aperte E uma vez para preparar." },
         new GuiaPasso { acaoId = "ferver_caldeirao", titulo = "4. Misturar no Caldeirão", instrucao = "Coloque os ingredientes no Caldeirão (E) e aperte E para mexer." },
         new GuiaPasso { acaoId = "entregar_pocao", titulo = "5. Engarrafar e Entregar", instrucao = "Pegue uma garrafa vazia, encha no Caldeirão (E) e entregue no balcão (E)." },
         new GuiaPasso { acaoId = "usar_estante", titulo = "6. Estante de Poções", instrucao = "Guarde poções extras na Estante (E). Para pegar uma específica, aponte com o mouse e clique (ou aperte E)!" }

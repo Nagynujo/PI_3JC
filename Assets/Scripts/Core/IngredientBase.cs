@@ -60,7 +60,7 @@ public class IngredientBase : MonoBehaviour
     /// reduz os ingredientes processados (olho cortado, escama moída e milho moído),
     /// e mantém os demais ingredientes crus maiores.
     /// </summary>
-    public float ObterMultiplicadorEscala()
+    public float ObterMultiplicadorEscala(bool naMao = false)
     {
         if (ehGarrafaVazia || potionType != PotionType.None)
             return 1f;
@@ -73,7 +73,10 @@ public class IngredientBase : MonoBehaviour
             if (kind == IngredientKind.MilhoDePipoca)
                 return 0.75f;
 
-            if (kind == IngredientKind.OlhoDeSalamandra || kind == IngredientKind.EscamaDeDragao)
+            if (kind == IngredientKind.OlhoDeSalamandra)
+                return naMao ? 0.86f : 1.3f;
+
+            if (kind == IngredientKind.EscamaDeDragao)
                 return 1.3f;
         }
 

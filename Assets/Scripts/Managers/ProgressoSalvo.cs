@@ -31,6 +31,13 @@ public static class ProgressoSalvo
         return PlayerPrefs.GetInt(PrefixoEstrelas + idFase, 0);
     }
 
+    public static void LimparEstrelas(string idFase)
+    {
+        if (string.IsNullOrEmpty(idFase)) return;
+        PlayerPrefs.DeleteKey(PrefixoEstrelas + idFase);
+        PlayerPrefs.Save();
+    }
+
     /// <summary>Apaga todo o progresso salvo. Útil pra um botão de "resetar save" nas Configurações.</summary>
     public static void ApagarTudo()
     {

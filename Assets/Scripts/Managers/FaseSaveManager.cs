@@ -32,7 +32,8 @@ public class FaseSaveManager : MonoBehaviour
         public string nome;
         public ItemDados item;
         public float progresso;
-        public float tempoSegurando;
+        public float tempoSegurando; // Mantém a chave usada pelos saves anteriores.
+        public bool processando;
     }
 
     [Serializable]
@@ -193,7 +194,8 @@ public class FaseSaveManager : MonoBehaviour
                 nome = st.gameObject.name,
                 item = SerializarItem(st.itemAtual),
                 progresso = st.progresso,
-                tempoSegurando = st.TempoSegurando
+                tempoSegurando = st.TempoDecorrido,
+                processando = st.estaProcessando
             });
         }
 
@@ -316,7 +318,7 @@ public class FaseSaveManager : MonoBehaviour
             EstacaoDados ed = data.estacoes[i];
             IngredientBase item = InstanciarItem(ed.item, prefabsIngrediente, prefabGarrafa, caldeiroes);
             if (item != null)
-                estacoes[i].RestaurarItem(item, ed.progresso, ed.tempoSegurando);
+                estacoes[i].RestaurarItem(item, ed.progresso, ed.tempoSegurando, ed.processando);
         }
 
         MesaVazia[] mesas = FindObjectsByType<MesaVazia>(FindObjectsSortMode.None);

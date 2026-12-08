@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 
 /// <summary>Evento Rats. Resolvido apenas com Poison aplicada na nuvem (EventPotionTarget em cloudTarget).</summary>
 public class RatsEvent : GameEventBase
@@ -130,10 +129,8 @@ public class RatsEvent : GameEventBase
             ? spawnPoints[i % spawnPoints.Length].position
             : RoomCenter + new Vector3(Mathf.Cos(i), 0f, Mathf.Sin(i)) * roomRadius;
         basePos += new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-0.5f, 0.5f));
-        if (NavMesh.SamplePosition(basePos, out var hit, 10f, NavMesh.AllAreas)) basePos = hit.position;
 
         var rat = Instantiate(ratPrefab, basePos, Quaternion.identity);
-        rat.GetComponent<NavMeshAgent>().Warp(basePos);
         if (spawnVfx != null) Destroy(Instantiate(spawnVfx, basePos, Quaternion.identity), 3f);
         rat.Init(this, player, GetReceiver());
         rats.Add(rat);

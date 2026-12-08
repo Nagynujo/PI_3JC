@@ -21,17 +21,19 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Vector3 handLocalOffset = new Vector3(0f, -0.15f, 0.62f);
 
     public IngredientBase HeldIngredient { get; private set; }
-    public bool IsInteractKeyHeld => interactAction.IsPressed();
     public bool SegurandoPocao => HeldIngredient != null && HeldIngredient.estaEngarrafada && HeldIngredient.potionType != PotionType.None;
     public bool PertoDaEntrega => currentInteractable is DeliveryStation;
     public bool EstaInvisivel => invisibilidadeTimer > 0f;
     public Transform HandSlotTransform => handSlot;
 
     private CharacterController controller;
+    private SphereCollider interactionSensor;
     private MeshFilter handMeshFilter;
     private MeshRenderer handRenderer;
     private IInteractable currentInteractable;
-    private readonly System.Collections.Generic.List<(Collider col, IInteractable interactable)> nearbyInteractables = new();
+    private Collider[] nearbyColliders = new Collider[32];
+    private const float AlcanceExtraCaldeirao = 1.05f;
+    private const float AlcanceExtraMesaMontagem = 0.25f;
     private Animator animator; // 1. Referência ao Animator
     private BrunaMagicHandsVFX magicHandsVFX;
     private BrunaHoldVFX holdVFX;
@@ -71,6 +73,7 @@ public class PlayerController : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        interactionSensor = GetComponent<SphereCollider>();
 
 
         animator = GetComponentInChildren<Animator>();
@@ -143,6 +146,7 @@ public class PlayerController : MonoBehaviour
         moveAction.Disable();
         interactAction.Disable();
         usePotionAction.Disable();
+        currentInteractable = null;
     }
 
     void Update()
@@ -165,6 +169,7 @@ public class PlayerController : MonoBehaviour
         }
 
         HandleMovement();
+        AtualizarAlvoDeInteracao();
 
         if (interactAction.WasPressedThisFrame() && currentInteractable != null && !EventModifiers.IsParalyzed)
         {
@@ -409,7 +414,7 @@ public class PlayerController : MonoBehaviour
         HeldIngredient = ingredient;
         handMeshFilter.mesh = ingredient.GetIngredientMesh();
         handRenderer.material = ingredient.GetIngredientMaterial();
-        if (handSlot != null) handSlot.localScale = Vector3.one * ingredient.ObterMultiplicadorEscala();
+        if (handSlot != null) handSlot.localScale = Vector3.one * ingredient.ObterMultiplicadorEscala(naMao: true);
         ingredient.gameObject.SetActive(false);
         if (animator != null) animator.SetBool(IsHoldingHash, true);
         if (holdVFX != null) holdVFX.SetAtivo(true);
@@ -420,7 +425,7 @@ public class PlayerController : MonoBehaviour
         if (HeldIngredient == null) return;
         handMeshFilter.mesh = HeldIngredient.GetIngredientMesh();
         handRenderer.material = HeldIngredient.GetIngredientMaterial();
-        if (handSlot != null) handSlot.localScale = Vector3.one * HeldIngredient.ObterMultiplicadorEscala();
+        if (handSlot != null) handSlot.localScale = Vector3.one * HeldIngredient.ObterMultiplicadorEscala(naMao: true);
     }
 
     public IngredientBase ReleaseHand()
@@ -451,36 +456,60 @@ public class PlayerController : MonoBehaviour
         if (holdVFX != null) holdVFX.SetAtivo(false);
     }
 
-    void OnTriggerEnter(Collider other)
+    private void AtualizarAlvoDeInteracao()
     {
-        IInteractable interactable = other.GetComponent<IInteractable>();
-        if (interactable == null) return;
+        currentInteractable = null;
+        if (interactionSensor == null || !interactionSensor.enabled) return;
 
-        for (int i = 0; i < nearbyInteractables.Count; i++)
-        {
-            if (nearbyInteractables[i].col == other)
-            {
-                currentInteractable = interactable;
-                return;
-            }
-        }
+        Vector3 center = interactionSensor.transform.TransformPoint(interactionSensor.center);
+        Vector3 scale = interactionSensor.transform.lossyScale;
+        float maxScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+        float radius = interactionSensor.radius * maxScale;
+        // Usa o centro da estação para que uma área de alcance grande não esconda a bancada ao lado.
+        Vector3 focus = center + transform.forward * radius * 0.5f;
+        float bestDistance = float.PositiveInfinity;
 
-        nearbyInteractables.Add((other, interactable));
-        currentInteractable = interactable;
+        AvaliarAlvosDeInteracao(center, focus, radius, false, ref bestDistance);
+        AvaliarAlvosDeInteracao(center, focus, radius, true, ref bestDistance);
     }
 
-    void OnTriggerExit(Collider other)
+    private void AvaliarAlvosDeInteracao(Vector3 center, Vector3 focus, float radius, bool alcanceExtra, ref float bestDistance)
     {
-        for (int i = nearbyInteractables.Count - 1; i >= 0; i--)
+        float queryRadius = alcanceExtra ? radius + AlcanceExtraCaldeirao : radius;
+        int count = Physics.OverlapSphereNonAlloc(center, queryRadius, nearbyColliders, Physics.AllLayers, QueryTriggerInteraction.Collide);
+        while (count == nearbyColliders.Length)
         {
-            if (nearbyInteractables[i].col == other || nearbyInteractables[i].col == null)
-            {
-                nearbyInteractables.RemoveAt(i);
-            }
+            System.Array.Resize(ref nearbyColliders, nearbyColliders.Length * 2);
+            count = Physics.OverlapSphereNonAlloc(center, queryRadius, nearbyColliders, Physics.AllLayers, QueryTriggerInteraction.Collide);
         }
 
-        currentInteractable = nearbyInteractables.Count > 0
-            ? nearbyInteractables[nearbyInteractables.Count - 1].interactable
-            : null;
+        float alcanceMesa = radius + AlcanceExtraMesaMontagem;
+        for (int i = 0; i < count; i++)
+        {
+            Collider candidate = nearbyColliders[i];
+            if (Physics.GetIgnoreLayerCollision(gameObject.layer, candidate.gameObject.layer) ||
+                !candidate.TryGetComponent<IInteractable>(out var interactable))
+                continue;
+
+            if (interactable is Behaviour behaviour && !behaviour.isActiveAndEnabled)
+                continue;
+
+            // O alcance adicional passa pela borda das pedras sem alterar a colisão física.
+            if (alcanceExtra && interactable is not Caldeirao &&
+                (interactable is not MesaVazia || (candidate.ClosestPoint(center) - center).sqrMagnitude > alcanceMesa * alcanceMesa))
+                continue;
+
+            if (interactable is EventPotionTarget potionTarget &&
+                (!SegurandoPocao || potionTarget.targetEvent == null || !potionTarget.targetEvent.IsActive))
+                continue;
+
+            Vector3 offset = candidate.bounds.center - focus;
+            offset.y = 0f;
+            float distance = offset.sqrMagnitude;
+            if (distance >= bestDistance) continue;
+
+            bestDistance = distance;
+            currentInteractable = interactable;
+        }
     }
 }

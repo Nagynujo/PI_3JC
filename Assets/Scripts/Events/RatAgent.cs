@@ -4,15 +4,20 @@ using UnityEngine.AI;
 
 /// <summary>
 /// Um rato: perseguir -> avisar (windup) -> investir -> empurrar -> correr pela sala -> perseguir...
-/// Usa NavMeshAgent (respeita obstáculos). Parâmetros vêm do RatsEvent.
+/// Detecta qualquer objeto com Collider via SphereCast/OverlapSphere sem depender de NavMesh visivel no cenario.
 /// </summary>
-[RequireComponent(typeof(NavMeshAgent))]
 public class RatAgent : MonoBehaviour
 {
     private enum S { Chase, Windup, Dash, Scatter }
 
     [Tooltip("Objeto filho (ex.: ícone '!' ou brilho vermelho) ligado durante o aviso de investida.")]
     [SerializeField] private GameObject warningIndicator;
+
+    [Header("Colisao e Desvio de Obstaculos")]
+    [SerializeField] private float raioColisao = 0.25f;
+    [SerializeField] private float distanciaDeteccao = 1.1f;
+    [SerializeField] private float alturaCentro = 0.30f;
+    [SerializeField] private LayerMask mascaraObstaculos = ~0;
 
     [Header("Rotação e Animação de Andar")]
     [Tooltip("Velocidade de giro para olhar na direção do movimento.")]
@@ -23,7 +28,6 @@ public class RatAgent : MonoBehaviour
     [SerializeField] private float alturaPuloPasso = 0.08f;
     [SerializeField] private float anguloBalançoPasso = 10f;
 
-    private NavMeshAgent agent;
     private RatsEvent owner;
     private Transform target;
     private PlayerPushReceiver receiver;
@@ -31,16 +35,29 @@ public class RatAgent : MonoBehaviour
     private Vector3 visualBasePos;
     private Vector3 visualBaseScale;
     private Quaternion visualBaseRot;
+
     private S state;
-    private float stateTimer, repathTimer, wanderTimer, stuckTimer, walkPhase;
+    private float stateTimer, wanderTimer, stuckTimer, walkPhase;
     private bool active;
+    private bool isStopped;
+    private float currentSpeed;
+    private Vector3 currentVelocity;
+    private Vector3 scatterTarget;
+    private float fixedY;
+
+    private static readonly float[] FeelerAngles = { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 135f, -135f };
+    private readonly Collider[] _overlapBuffer = new Collider[16];
 
     public void Init(RatsEvent ownerEvent, Transform player, PlayerPushReceiver pushReceiver)
     {
-        agent = GetComponent<NavMeshAgent>();
-        owner = ownerEvent; target = player; receiver = pushReceiver;
-        agent.stoppingDistance = 0.4f;
-        agent.updateRotation = false;
+        // Desativa NavMeshAgent antigo caso ainda exista no prefab, sem precisar editar o prefab
+        var oldAgent = GetComponent<NavMeshAgent>();
+        if (oldAgent != null) oldAgent.enabled = false;
+
+        owner = ownerEvent;
+        target = player;
+        receiver = pushReceiver;
+        fixedY = transform.position.y;
 
         if (visual == null && transform.childCount > 0)
         {
@@ -59,15 +76,16 @@ public class RatAgent : MonoBehaviour
 
     private void Update()
     {
-        if (!active || target == null || !agent.isOnNavMesh) return;
+        if (!active || target == null) return;
         float dist = Vector3.Distance(Flat(transform.position), Flat(target.position));
         float dt = Time.deltaTime;
+
+        Vector3 desiredDir = Vector3.zero;
 
         switch (state)
         {
             case S.Chase:
-                repathTimer -= dt;
-                if (repathTimer <= 0f) { agent.SetDestination(target.position); repathTimer = 0.2f; }
+                desiredDir = Flat(target.position - transform.position).normalized;
                 if (dist <= owner.attackRange) EnterWindup();
                 break;
 
@@ -79,57 +97,170 @@ public class RatAgent : MonoBehaviour
 
             case S.Dash:
                 stateTimer -= dt;
-                agent.SetDestination(target.position);
+                desiredDir = Flat(target.position - transform.position).normalized;
                 if (dist <= owner.hitDistance) Hit();
                 else if (stateTimer <= 0f) EnterScatter();
                 break;
 
             case S.Scatter:
-                stateTimer -= dt; wanderTimer -= dt;
-                if (wanderTimer <= 0f || (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.2f))
+                stateTimer -= dt;
+                wanderTimer -= dt;
+                Vector3 toScatter = Flat(scatterTarget - transform.position);
+                if (wanderTimer <= 0f || toScatter.magnitude <= 0.45f)
                     PickScatterPoint();
+                desiredDir = Flat(scatterTarget - transform.position).normalized;
                 if (stateTimer <= 0f) EnterChase();
                 break;
         }
+
+        if (!isStopped && desiredDir.sqrMagnitude > 0.001f)
+            MoveWithColliderAvoidance(desiredDir, dt);
+        else
+            currentVelocity = Vector3.zero;
+
         UpdateStuck(dt);
         if (state != S.Windup) FaceMovementDirection(dt);
         UpdateWalkAnimation(dt);
     }
 
+    private void MoveWithColliderAvoidance(Vector3 desiredDir, float dt)
+    {
+        Vector3 steerDir = FindClearDirection(desiredDir);
+        Vector3 prevPos = transform.position;
+        Vector3 step = steerDir * (currentSpeed * dt);
+        Vector3 nextPos = prevPos + step;
+        nextPos.y = fixedY;
+
+        // Resolve qualquer penetracao em colliders (mesas, caixas, paredes, caldeirao...)
+        Vector3 sphereCenter = nextPos + Vector3.up * alturaCentro;
+        int count = Physics.OverlapSphereNonAlloc(sphereCenter, raioColisao, _overlapBuffer, mascaraObstaculos, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider col = _overlapBuffer[i];
+            if (ShouldIgnoreCollider(col)) continue;
+
+            if (Physics.ComputePenetration(
+                col, col.transform.position, col.transform.rotation,
+                GetDummySphere(), nextPos, Quaternion.identity,
+                out Vector3 _, out float _))
+            {
+                // Empurra o rato para fora do collider no plano XZ
+                Vector3 closest = col.ClosestPoint(sphereCenter);
+                Vector3 push = Flat(sphereCenter - closest);
+                if (push.sqrMagnitude > 0.00001f)
+                {
+                    float pushDist = raioColisao - push.magnitude;
+                    if (pushDist > 0f)
+                        nextPos += push.normalized * pushDist;
+                }
+            }
+            else
+            {
+                Vector3 closest = col.ClosestPoint(sphereCenter);
+                Vector3 push = Flat(sphereCenter - closest);
+                float d = push.magnitude;
+                if (d > 0.0001f && d < raioColisao)
+                    nextPos += push.normalized * (raioColisao - d);
+            }
+        }
+
+        nextPos.y = fixedY;
+        transform.position = nextPos;
+        currentVelocity = dt > 0.0001f ? (nextPos - prevPos) / dt : Vector3.zero;
+    }
+
+    private SphereCollider _dummySphere;
+    private SphereCollider GetDummySphere()
+    {
+        if (_dummySphere == null)
+        {
+            _dummySphere = gameObject.GetComponent<SphereCollider>();
+            if (_dummySphere == null)
+            {
+                _dummySphere = gameObject.AddComponent<SphereCollider>();
+                _dummySphere.isTrigger = true;
+            }
+            _dummySphere.radius = raioColisao;
+            _dummySphere.center = Vector3.up * alturaCentro;
+        }
+        return _dummySphere;
+    }
+
+    private Vector3 FindClearDirection(Vector3 desiredDir)
+    {
+        Vector3 origin = transform.position + Vector3.up * alturaCentro;
+        foreach (float angle in FeelerAngles)
+        {
+            Vector3 dir = Quaternion.Euler(0f, angle, 0f) * desiredDir;
+            if (!HitsSolidObstacle(origin, dir, distanciaDeteccao))
+                return dir;
+        }
+        return -desiredDir;
+    }
+
+    private bool HitsSolidObstacle(Vector3 origin, Vector3 dir, float dist)
+    {
+        RaycastHit[] hits = Physics.SphereCastAll(origin, raioColisao * 0.85f, dir, dist, mascaraObstaculos, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (!ShouldIgnoreCollider(hits[i].collider))
+                return true;
+        }
+        return false;
+    }
+
+    private bool ShouldIgnoreCollider(Collider col)
+    {
+        if (col == null) return true;
+        if (col.transform.IsChildOf(transform) || transform.IsChildOf(col.transform)) return true;
+        if (target != null && (col.transform.IsChildOf(target) || target.IsChildOf(col.transform))) return true;
+        if (col.GetComponentInParent<RatAgent>() != null) return true;
+        // Ignora o chao abaixo dos pes do rato
+        if (col.bounds.max.y <= transform.position.y + 0.08f) return true;
+        return false;
+    }
+
     private void EnterChase()
     {
-        state = S.Chase; repathTimer = 0f; stuckTimer = 0f;
-        agent.isStopped = false; agent.speed = owner.chaseSpeed;
+        state = S.Chase;
+        stuckTimer = 0f;
+        isStopped = false;
+        currentSpeed = owner.chaseSpeed;
     }
 
     private void EnterWindup()
     {
-        state = S.Windup; stateTimer = owner.windupTime;
-        agent.isStopped = true;
-        if (warningIndicator != null) warningIndicator.SetActive(true); // jogador percebe a investida
+        state = S.Windup;
+        stateTimer = owner.windupTime;
+        isStopped = true;
+        if (warningIndicator != null) warningIndicator.SetActive(true);
     }
 
     private void EnterDash()
     {
-        state = S.Dash; stateTimer = owner.dashDuration;
+        state = S.Dash;
+        stateTimer = owner.dashDuration;
         if (warningIndicator != null) warningIndicator.SetActive(false);
-        agent.isStopped = false; agent.speed = owner.dashSpeed;
+        isStopped = false;
+        currentSpeed = owner.dashSpeed;
     }
 
     private void Hit()
     {
         Vector2 r = Random.insideUnitCircle;
         if (r.sqrMagnitude < 0.01f) r = Vector2.up;
-        Vector3 dir = new Vector3(r.x, 0f, r.y).normalized; // direção aleatória
+        Vector3 dir = new Vector3(r.x, 0f, r.y).normalized;
         if (receiver != null) receiver.ApplyPush(dir, owner.pushForce);
         EnterScatter();
     }
 
     private void EnterScatter()
     {
-        state = S.Scatter; stuckTimer = 0f;
+        state = S.Scatter;
+        stuckTimer = 0f;
         stateTimer = Random.Range(owner.scatterTimeMin, owner.scatterTimeMax);
-        agent.isStopped = false; agent.speed = owner.scatterSpeed;
+        isStopped = false;
+        currentSpeed = owner.scatterSpeed;
         PickScatterPoint();
     }
 
@@ -137,24 +268,34 @@ public class RatAgent : MonoBehaviour
     {
         wanderTimer = Random.Range(0.6f, 1.4f);
         Vector3 center = owner.RoomCenter;
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             Vector2 c = Random.insideUnitCircle * owner.roomRadius;
-            Vector3 p = center + new Vector3(c.x, 0f, c.y);
-            if (NavMesh.SamplePosition(p, out var hit, 2f, NavMesh.AllAreas) &&
-                Vector3.Distance(Flat(hit.position), Flat(target.position)) > owner.minSeparation * 2f)
+            Vector3 p = new Vector3(center.x + c.x, fixedY, center.z + c.y);
+            if (Vector3.Distance(Flat(p), Flat(target.position)) > owner.minSeparation * 2f &&
+                !IsBlockedAt(p))
             {
-                agent.SetDestination(hit.position);
+                scatterTarget = p;
                 return;
             }
         }
+        scatterTarget = new Vector3(center.x, fixedY, center.z);
     }
 
-    // Evita rato preso em obstáculo ou colado na personagem.
+    private bool IsBlockedAt(Vector3 pos)
+    {
+        int count = Physics.OverlapSphereNonAlloc(pos + Vector3.up * alturaCentro, raioColisao, _overlapBuffer, mascaraObstaculos, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (!ShouldIgnoreCollider(_overlapBuffer[i])) return true;
+        }
+        return false;
+    }
+
     private void UpdateStuck(float dt)
     {
-        if (state == S.Windup || agent.isStopped) { stuckTimer = 0f; return; }
-        if (agent.velocity.sqrMagnitude < owner.stuckSpeed * owner.stuckSpeed)
+        if (state == S.Windup || isStopped) { stuckTimer = 0f; return; }
+        if (currentVelocity.sqrMagnitude < owner.stuckSpeed * owner.stuckSpeed)
         {
             stuckTimer += dt;
             if (stuckTimer > owner.stuckTime)
@@ -168,8 +309,7 @@ public class RatAgent : MonoBehaviour
 
     private void FaceMovementDirection(float dt)
     {
-        Vector3 dir = Flat(agent.velocity);
-        if (dir.sqrMagnitude < 0.01f) dir = Flat(agent.desiredVelocity);
+        Vector3 dir = Flat(currentVelocity);
         if (dir.sqrMagnitude < 0.01f) return;
 
         Quaternion alvo = Quaternion.LookRotation(dir) * Quaternion.Euler(0f, offsetRotacaoModeloY, 0f);
@@ -190,7 +330,6 @@ public class RatAgent : MonoBehaviour
 
         if (state == S.Windup)
         {
-            // Abaixa e dá uma tremidinha antes da investida
             float tremor = Mathf.Sin(Time.time * 45f) * 0.03f;
             visual.localPosition = visualBasePos + new Vector3(tremor, -0.02f, 0f);
             visual.localScale = Vector3.Scale(visualBaseScale, new Vector3(1.12f, 0.82f, 1.12f));
@@ -198,7 +337,7 @@ public class RatAgent : MonoBehaviour
             return;
         }
 
-        float vel = Flat(agent.velocity).magnitude;
+        float vel = Flat(currentVelocity).magnitude;
         if (vel > 0.15f)
         {
             float fatorVel = Mathf.Clamp(vel / Mathf.Max(0.1f, owner.chaseSpeed), 0.6f, 2.2f);
@@ -220,12 +359,11 @@ public class RatAgent : MonoBehaviour
         }
     }
 
-    /// <summary>Para o comportamento e encolhe o rato antes de removê-lo.</summary>
     public void Disperse(float duration, GameObject vfxPrefab)
     {
         active = false;
+        isStopped = true;
         if (warningIndicator != null) warningIndicator.SetActive(false);
-        if (agent != null && agent.isOnNavMesh) agent.isStopped = true;
         if (vfxPrefab != null) Destroy(Instantiate(vfxPrefab, transform.position, Quaternion.identity), 3f);
         StartCoroutine(Shrink(duration));
     }

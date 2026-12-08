@@ -18,6 +18,7 @@ public class ScoreHUD : MonoBehaviour
     private readonly Image[] estrelasPreenchidas = new Image[3];
     private readonly Coroutine[] animacoesEstrelas = new Coroutine[3];
     private int estrelasCompletas = 0;
+    private bool faseAcabou = false;
 
     void Start()
     {
@@ -38,6 +39,11 @@ public class ScoreHUD : MonoBehaviour
         ScoreManager.Instance.OnPontuacaoAlterada += AtualizarEstrelas;
         PauseManager.OnPauseMudou += HandleHudVisibilityChanged;
         RecipeBookUI.OnLivroMudou += HandleHudVisibilityChanged;
+        if (GameManager.Instance != null)
+        {
+            faseAcabou = GameManager.Instance.faseAcabou;
+            GameManager.Instance.OnFaseAcabou += HandleFaseAcabou;
+        }
         AtualizarVisibilidade();
     }
 
@@ -45,6 +51,8 @@ public class ScoreHUD : MonoBehaviour
     {
         PauseManager.OnPauseMudou -= HandleHudVisibilityChanged;
         RecipeBookUI.OnLivroMudou -= HandleHudVisibilityChanged;
+        if (GameManager.Instance != null)
+            GameManager.Instance.OnFaseAcabou -= HandleFaseAcabou;
         if (ScoreManager.Instance == null) return;
         ScoreManager.Instance.OnPontuacaoAlterada -= AtualizarEstrelas;
     }
@@ -54,10 +62,16 @@ public class ScoreHUD : MonoBehaviour
         AtualizarVisibilidade();
     }
 
+    private void HandleFaseAcabou(int _)
+    {
+        faseAcabou = true;
+        AtualizarVisibilidade();
+    }
+
     private void AtualizarVisibilidade()
     {
         if (containerEstrelas != null)
-            containerEstrelas.SetActive(!PauseManager.EstaPausado && !RecipeBookUI.EstaAberto);
+            containerEstrelas.SetActive(!faseAcabou && !PauseManager.EstaPausado && !RecipeBookUI.EstaAberto);
     }
 
     private void CarregarSpritesSeNecessario()

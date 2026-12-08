@@ -2,8 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Alvo onde a Bruna aplica uma poção para resolver um evento (nuvem de ratos, fonte de calor...).
-/// Segue o mesmo padrão de Estante/Caldeirao: o PlayerController acha este script pelo OnTriggerStay,
-/// então o Collider (Is Trigger) precisa estar NO MESMO objeto. Aperte E segurando a poção.
+/// O PlayerController detecta este alvo pelo collider de alcance no mesmo objeto.
+/// Aperte E segurando a poção.
 /// Só a poção certa resolve; outra poção é ignorada e NÃO é consumida.
 /// </summary>
 [RequireComponent(typeof(Collider))]

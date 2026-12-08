@@ -21,6 +21,8 @@ public class ComicCutscene : MonoBehaviour
     [SerializeField] private float espacamentoVertical = 295f;
     [SerializeField] private float posicaoHorizontalPagEsq = -420f;
 
+    private const string PrefsComicVista = "ComicCutscene_Vista";
+
     private RectTransform containerQuadrinhos;
     private CanvasGroup canvasGroup;
     private int etapa; // 0 = visão geral, 1 = quadro 1, 2 = quadro 2, 3 = quadro 3, 4 = encerrando
@@ -30,6 +32,13 @@ public class ComicCutscene : MonoBehaviour
 
     private void Awake()
     {
+        if (PlayerPrefs.GetInt(PrefsComicVista, 0) == 1)
+        {
+            EstaAtiva = false;
+            gameObject.SetActive(false);
+            return;
+        }
+
         EstaAtiva = true;
         tempoTimeScaleAnterior = Time.timeScale;
         Time.timeScale = 0f;
@@ -104,6 +113,8 @@ public class ComicCutscene : MonoBehaviour
 
     private void FinalizarCutscene()
     {
+        PlayerPrefs.SetInt(PrefsComicVista, 1);
+        PlayerPrefs.Save();
         EstaAtiva = false;
         Time.timeScale = tempoTimeScaleAnterior > 0f ? tempoTimeScaleAnterior : 1f;
         gameObject.SetActive(false);

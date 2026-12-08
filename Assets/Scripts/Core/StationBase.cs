@@ -7,11 +7,17 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
     [Tooltip("Qual tipo de ingrediente essa estação aceita")]
     public ProcessType tipoAceito;
 
-    [Tooltip("Quanto tempo (segundos) precisa segurar E pra terminar de processar")]
+    [Tooltip("Quanto tempo (segundos) a estação leva para processar após apertar E")]
     public float tempoDeProcesso = 2f;
 
     [Tooltip("Ponto (objeto vazio filho da estação) onde o ingrediente fica sentado visualmente em cima dela. Se deixar vazio, usa um deslocamento padrão pra cima.")]
     public Transform pontoDoItem;
+
+    [Tooltip("Largura e altura máximas do ingrediente na estação. Se ambas forem positivas, o ponto do item indica a superfície de apoio.")]
+    [SerializeField] private Vector2 tamanhoVisualMaximo;
+
+    [Tooltip("Rotação do ingrediente cru em relação ao ponto do item. O ingrediente processado usa a rotação do ponto.")]
+    [SerializeField] private Vector3 rotacaoVisualDoItemCru;
 
     [Header("Áudio")]
     [Tooltip("Componente StationAudio desta estação (loop enquanto processa). Pode deixar vazio se a estação ainda não tem som.")]
@@ -23,15 +29,15 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
     public bool estaProcessando;
     [Range(0f, 1f)] public float progresso;
 
-    private PlayerController jogadorAtual;
-    private float tempoSegurando;
+    private float tempoDecorrido;
 
     public bool EstaEmAndamento => estaProcessando || (estaOcupada && itemAtual != null && !itemAtual.EstaProcessado && progresso > 0f);
     public float Progresso01 => progresso;
-    public float TempoSegurando => tempoSegurando;
+    public float TempoDecorrido => tempoDecorrido;
 
     public virtual void Interact(PlayerController player)
     {
+        if (estaProcessando) return;
 
         if (!estaOcupada && player.HeldIngredient != null)
         {
@@ -40,19 +46,12 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         }
 
 
-        if (estaOcupada && !estaProcessando && itemAtual != null && !itemAtual.EstaProcessado
+        if (estaOcupada && itemAtual != null && !itemAtual.EstaProcessado
             && player.HeldIngredient == null)
         {
-            estaProcessando = true;
-            jogadorAtual = player;
-            jogadorAtual.SetInteractingAnimation(true);
-
-            if (audioProcesso != null)
-            {
-                audioProcesso.Begin();
-            }
-
-            Debug.Log($"{gameObject.name}: segura E pra processar");
+            IniciarProcessamento();
+            player.PlayActionAnimation(1.1f);
+            Debug.Log($"{gameObject.name}: começou a processar");
             return;
         }
 
@@ -64,6 +63,13 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
             estaOcupada = false;
             Debug.Log($"{gameObject.name}: jogador pegou o item processado de volta");
         }
+    }
+
+    private void IniciarProcessamento()
+    {
+        estaProcessando = true;
+        if (audioProcesso != null)
+            audioProcesso.Begin();
     }
 
     private void TentarReceberItem(PlayerController player)
@@ -88,7 +94,7 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
             itemAtual = player.ReleaseHand();
             IngredientBase.IgualarEscalaDaMao(itemAtual, player.HandSlotTransform);
             PosicionarItemNaBancada(itemAtual);
-            tempoSegurando = 0f;
+            tempoDecorrido = 0f;
             progresso = 0f;
             estaOcupada = true;
             Debug.Log($"{gameObject.name} recebeu {itemAtual.name}");
@@ -108,7 +114,11 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         if (pontoDoItem != null)
         {
             item.transform.position = pontoDoItem.position;
-            item.transform.rotation = pontoDoItem.rotation;
+            item.transform.rotation = item.EstaProcessado
+                ? pontoDoItem.rotation
+                : pontoDoItem.rotation * Quaternion.Euler(rotacaoVisualDoItemCru);
+            if (tamanhoVisualMaximo.x > 0f && tamanhoVisualMaximo.y > 0f)
+                EncaixarItemNaSuperficie(item);
         }
         else
         {
@@ -127,40 +137,38 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         }
     }
 
+    private void EncaixarItemNaSuperficie(IngredientBase item)
+    {
+        var visual = item.GetComponent<MeshRenderer>();
+        Bounds bounds = visual.bounds;
+        float largura = Mathf.Max(bounds.size.x, bounds.size.z);
+        if (largura > 0f && bounds.size.y > 0f)
+        {
+            float escala = Mathf.Min(1f, tamanhoVisualMaximo.x / largura, tamanhoVisualMaximo.y / bounds.size.y);
+            item.transform.localScale *= escala;
+            bounds = visual.bounds;
+        }
+
+        Vector3 baseDoItem = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+        item.transform.position += pontoDoItem.position - baseDoItem;
+    }
+
     void Update()
     {
         if (!estaProcessando) return;
 
-        if (jogadorAtual != null && jogadorAtual.IsInteractKeyHeld)
-        {
-            tempoSegurando += Time.deltaTime * EventModifiers.ActionSpeedMultiplier;
-            progresso = Mathf.Clamp01(tempoSegurando / tempoDeProcesso);
+        tempoDecorrido += Time.deltaTime * EventModifiers.ActionSpeedMultiplier;
+        progresso = Mathf.Clamp01(tempoDecorrido / tempoDeProcesso);
 
-            if (tempoSegurando >= tempoDeProcesso)
-            {
-                FinishProcessing();
-            }
-        }
-        else
-        {
-            estaProcessando = false;
-            if (jogadorAtual != null) jogadorAtual.SetInteractingAnimation(false);
-            jogadorAtual = null;
-
-            if (audioProcesso != null)
-            {
-                audioProcesso.End(false);
-            }
-        }
+        if (tempoDecorrido >= tempoDeProcesso)
+            FinishProcessing();
     }
 
     private void FinishProcessing()
     {
         estaProcessando = false;
         progresso = 0f;
-        if (jogadorAtual != null) jogadorAtual.SetInteractingAnimation(false);
-        jogadorAtual = null;
-        tempoSegurando = 0f;
+        tempoDecorrido = 0f;
 
         if (audioProcesso != null)
         {
@@ -174,15 +182,17 @@ public class StationBase : MonoBehaviour, IInteractable, IProgressAction
         Debug.Log($"{gameObject.name}: {itemAtual.name} processado!");
     }
 
-    public void RestaurarItem(IngredientBase item, float progressoSalvo, float tempoSegurandoSalvo)
+    public void RestaurarItem(IngredientBase item, float progressoSalvo, float tempoDecorridoSalvo, bool processando = false)
     {
         if (item == null) return;
         itemAtual = item;
         IngredientBase.IgualarEscalaDaMao(itemAtual, null);
         PosicionarItemNaBancada(itemAtual);
-        tempoSegurando = Mathf.Max(0f, tempoSegurandoSalvo);
+        tempoDecorrido = Mathf.Max(0f, tempoDecorridoSalvo);
         progresso = Mathf.Clamp01(progressoSalvo);
         estaOcupada = true;
         estaProcessando = false;
+        if (processando && !item.EstaProcessado)
+            IniciarProcessamento();
     }
 }

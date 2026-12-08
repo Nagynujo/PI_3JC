@@ -18,7 +18,7 @@ public class EndOfPhaseUI : MonoBehaviour
 
     [Header("Visual Fofo (opcional)")]
     public Sprite cardBackground;
-    public string tituloVitoria = "FASE CONCLUIDA!";
+    public string tituloVitoria = "";
 
     [Header("Navegação (botões do painel de fim de fase)")]
     [Tooltip("Nome exato da cena do menu inicial, igual aparece em File > Build Settings")]
@@ -90,23 +90,26 @@ public class EndOfPhaseUI : MonoBehaviour
         cartaoImg.color = Color.white;
         cartaoImg.raycastTarget = false;
 
-        // Título no banner do topo do cartão
-        GameObject tituloGo = new GameObject("TituloVitoria", typeof(RectTransform), typeof(TextMeshProUGUI));
-        tituloGo.transform.SetParent(cartao.transform, false);
-        RectTransform tituloRt = tituloGo.GetComponent<RectTransform>();
-        tituloRt.anchorMin = new Vector2(0.5f, 0.5f);
-        tituloRt.anchorMax = new Vector2(0.5f, 0.5f);
-        tituloRt.anchoredPosition = new Vector2(0f, 365f);
-        tituloRt.sizeDelta = new Vector2(620f, 70f);
-        tituloRt.localScale = Vector3.one;
+        // Título no banner do topo do cartão (somente se houver texto)
+        if (!string.IsNullOrWhiteSpace(tituloVitoria))
+        {
+            GameObject tituloGo = new GameObject("TituloVitoria", typeof(RectTransform), typeof(TextMeshProUGUI));
+            tituloGo.transform.SetParent(cartao.transform, false);
+            RectTransform tituloRt = tituloGo.GetComponent<RectTransform>();
+            tituloRt.anchorMin = new Vector2(0.5f, 0.5f);
+            tituloRt.anchorMax = new Vector2(0.5f, 0.5f);
+            tituloRt.anchoredPosition = new Vector2(0f, 365f);
+            tituloRt.sizeDelta = new Vector2(620f, 70f);
+            tituloRt.localScale = Vector3.one;
 
-        TextMeshProUGUI tituloTmp = tituloGo.GetComponent<TextMeshProUGUI>();
-        tituloTmp.text = tituloVitoria;
-        tituloTmp.fontSize = 42;
-        tituloTmp.fontStyle = FontStyles.Bold;
-        tituloTmp.color = new Color(1f, 0.95f, 0.84f, 1f);
-        tituloTmp.alignment = TextAlignmentOptions.Center;
-        tituloTmp.raycastTarget = false;
+            TextMeshProUGUI tituloTmp = tituloGo.GetComponent<TextMeshProUGUI>();
+            tituloTmp.text = tituloVitoria;
+            tituloTmp.fontSize = 42;
+            tituloTmp.fontStyle = FontStyles.Bold;
+            tituloTmp.color = new Color(1f, 0.95f, 0.84f, 1f);
+            tituloTmp.alignment = TextAlignmentOptions.Center;
+            tituloTmp.raycastTarget = false;
+        }
 
         // Posiciona as 3 estrelas em arco fofo
         Vector2[] posEstrelas = { new Vector2(-150f, 125f), new Vector2(0f, 152f), new Vector2(150f, 125f) };
@@ -184,6 +187,11 @@ public class EndOfPhaseUI : MonoBehaviour
     public void JogarNovamente()
     {
         Time.timeScale = 1f;
+        FaseSaveManager.LimparProgressoAtual();
+        if (ScoreManager.Instance != null)
+            ScoreManager.Instance.DefinirEstado(0, 0, 0);
+        if (GameManager.Instance != null)
+            ProgressoSalvo.LimparEstrelas(GameManager.Instance.idFase);
         Scene cenaAtual = SceneManager.GetActiveScene();
         SceneManager.LoadScene(cenaAtual.name);
     }
