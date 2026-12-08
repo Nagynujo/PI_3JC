@@ -172,6 +172,8 @@ public class OrderManager : MonoBehaviour
 
     public bool TentarEntregar(PotionType tipo)
     {
+        if (tipo == PotionType.None || tipo == PotionType.Failed) return false;
+
         for (int i = 0; i < pedidosAtivos.Count; i++)
         {
             if (pedidosAtivos[i].tipo == tipo)

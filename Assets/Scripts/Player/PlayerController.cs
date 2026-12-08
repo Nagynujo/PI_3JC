@@ -192,6 +192,13 @@ public class PlayerController : MonoBehaviour
 
         PotionType tipo = HeldIngredient.potionType;
 
+        if (tipo == PotionType.Failed)
+        {
+            promptUI?.MostrarAvisoPocaoErrada();
+            Debug.Log("Essa poção estragada não pode ser usada");
+            return;
+        }
+
         if (tipo == PotionType.Invisibility)
         {
             if (GameEventManager.Instance != null)

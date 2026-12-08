@@ -14,6 +14,7 @@ public static class PotionNomes
             case PotionType.Invisibility: return "Invisibilidade";
             case PotionType.Cure: return "Cura";
             case PotionType.Fast: return "Velocidade";
+            case PotionType.Failed: return "Poção Estragada";
             default: return "???";
         }
     }

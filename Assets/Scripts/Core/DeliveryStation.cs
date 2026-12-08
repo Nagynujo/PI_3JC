@@ -42,6 +42,13 @@ public class DeliveryStation : MonoBehaviour, IInteractable
             return;
         }
 
+        if (held.potionType == PotionType.Failed)
+        {
+            Debug.Log("Essa poção estragada não pode ser entregue");
+            player.MostrarAvisoPocaoErrada();
+            return;
+        }
+
         bool entregue = OrderManager.Instance != null && OrderManager.Instance.TentarEntregar(held.potionType);
 
         if (entregue)

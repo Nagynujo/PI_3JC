@@ -30,6 +30,14 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     public PotionColorController liquidColorController;
     public Renderer liquidRenderer;
 
+    [Header("Fumaça da poção estragada")]
+    [Tooltip("Material do shader Custom/FumacaPocaoRuim. Se vazio, tenta encontrar o shader em runtime.")]
+    public Material materialFumacaRuim;
+    [Tooltip("Altura acima do centro do líquido onde a fumaça nasce.")]
+    public float alturaFumacaRuim = 0.35f;
+    [Tooltip("Particle System da fumaça. Se vazio, é criado automaticamente em runtime.")]
+    public ParticleSystem particulaFumacaRuim;
+
     [Header("Colher")]
     [Tooltip("Transform da colher (ou pivô) dentro do caldeirão. Fica parada quando ociosa e gira enquanto mistura.")]
     public Transform colherTransform;
@@ -70,6 +78,8 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     private float anguloColher;
     private readonly Vector3[] basePosIngrediente = new Vector3[2];
     private readonly Quaternion[] baseRotIngrediente = new Quaternion[2];
+    private readonly List<ParticleSystem> bolhasDoCaldeirao = new List<ParticleSystem>();
+    private readonly List<CozyPotionRisingBubbles> emissoresDeBolhas = new List<CozyPotionRisingBubbles>();
 
     public bool EstaEmAndamento => estaFervendo;
     public float Progresso01 => progresso;
@@ -79,6 +89,7 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
     private void Awake()
     {
         InicializarCorLiquido();
+        ColetarBolhasDoCaldeirao();
         if (colherTransform != null)
         {
             colherRotacaoBase = colherTransform.localRotation;
@@ -90,6 +101,7 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
         {
             particulaColher.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
+        PararFumacaRuim();
     }
 
     public void Interact(PlayerController player)
@@ -204,6 +216,8 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
             RuntimeManager.PlayOneShot(somEngarrafar, transform.position);
         }
 
+        PararFumacaRuim();
+        DefinirBolhasAtivas(true);
         potionPronta = false;
         potionProntaTipo = PotionType.None;
         AtualizarCorLiquido(PotionType.None);
@@ -242,13 +256,14 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
         }
 
         PotionType resultado = DeterminePotion();
+        bool estragada = resultado == PotionType.Failed;
 
         if (audioFervura != null)
         {
-            audioFervura.End(resultado != PotionType.None);
+            audioFervura.End(resultado != PotionType.None && !estragada);
         }
 
-        if (resultado != PotionType.None)
+        if (resultado != PotionType.None && !estragada)
         {
             TutorialManager.NotificarAcao("ferver_caldeirao");
         }
@@ -261,6 +276,8 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
 
         if (resultado == PotionType.None)
         {
+            PararFumacaRuim();
+            DefinirBolhasAtivas(true);
             AtualizarCorLiquido(PotionType.None);
             Debug.Log("Combinação inválida - poção falhou");
             return;
@@ -270,21 +287,36 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
         potionPronta = true;
         AtualizarCorLiquido(resultado);
 
-        Debug.Log($"Poção pronta: {resultado}! Segura uma garrafa vazia e aperta E pra encher");
+        if (estragada)
+        {
+            DefinirBolhasAtivas(false);
+            AtivarFumacaRuim();
+            Debug.Log("Dois ingredientes iguais estragaram a mistura. Engarrafe para limpar o caldeirão.");
+        }
+        else
+        {
+            DefinirBolhasAtivas(true);
+            PararFumacaRuim();
+            Debug.Log($"Poção pronta: {resultado}! Segura uma garrafa vazia e aperta E pra encher");
+        }
     }
 
     private PotionType DeterminePotion()
     {
         if (ingredientesDentro.Count != 2) return PotionType.None;
 
+        IngredientKind a = ingredientesDentro[0].kind;
+        IngredientKind b = ingredientesDentro[1].kind;
+
+        // Misturar o mesmo ingrediente duas vezes sempre estraga a poção,
+        // mesmo que o livro de receitas tivesse alguma combinação para ele.
+        if (a == b) return PotionType.Failed;
+
         if (livroDeReceitas == null)
         {
             Debug.LogWarning("Caldeirao: nenhum 'Livro De Receitas' configurado. Arraste o asset LivroDeReceitasSO no Inspector.");
             return PotionType.None;
         }
-
-        IngredientKind a = ingredientesDentro[0].kind;
-        IngredientKind b = ingredientesDentro[1].kind;
 
         return livroDeReceitas.Combinar(a, b);
     }
@@ -421,6 +453,169 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
             liquidColorController.SetPotionType(tipo);
     }
 
+    private void ColetarBolhasDoCaldeirao()
+    {
+        bolhasDoCaldeirao.Clear();
+        emissoresDeBolhas.Clear();
+
+        foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>(true))
+        {
+            string nome = ps.gameObject.name;
+            if (NomeDeBolha(nome))
+                bolhasDoCaldeirao.Add(ps);
+        }
+
+        foreach (CozyPotionRisingBubbles emissor in GetComponentsInChildren<CozyPotionRisingBubbles>(true))
+            emissoresDeBolhas.Add(emissor);
+    }
+
+    private static bool NomeDeBolha(string nome)
+    {
+        return !string.IsNullOrEmpty(nome)
+            && (nome.IndexOf("bubble", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || nome.IndexOf("bolha", System.StringComparison.OrdinalIgnoreCase) >= 0);
+    }
+
+    private void DefinirBolhasAtivas(bool ativas)
+    {
+        // As bolhas que sobem podem ser criadas em tempo de execução (Start),
+        // então recoletamos sempre que a lista estiver vazia.
+        if (bolhasDoCaldeirao.Count == 0 && emissoresDeBolhas.Count == 0)
+            ColetarBolhasDoCaldeirao();
+
+        foreach (CozyPotionRisingBubbles emissor in emissoresDeBolhas)
+        {
+            if (emissor != null)
+                emissor.enabled = ativas;
+        }
+
+        foreach (ParticleSystem ps in bolhasDoCaldeirao)
+        {
+            if (ps == null) continue;
+
+            if (ativas)
+            {
+                if (!ps.isPlaying) ps.Play();
+            }
+            else
+            {
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+        }
+    }
+
+    private void AtivarFumacaRuim()
+    {
+        if (particulaFumacaRuim == null)
+            particulaFumacaRuim = CriarFumacaRuim();
+
+        if (particulaFumacaRuim != null && !particulaFumacaRuim.isPlaying)
+            particulaFumacaRuim.Play();
+    }
+
+    private void PararFumacaRuim()
+    {
+        if (particulaFumacaRuim != null)
+            particulaFumacaRuim.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+    }
+
+    /// <summary>
+    /// Cria a fumaça procedural em runtime para não depender de um prefab na cena.
+    /// O material serializado usa o shader Custom/FumacaPocaoRuim.
+    /// </summary>
+    private ParticleSystem CriarFumacaRuim()
+    {
+        GameObject fumaca = new GameObject("FumacaPocaoRuim");
+        fumaca.transform.SetParent(transform, false);
+
+        Vector3 posicaoMundo = liquidRenderer != null
+            ? liquidRenderer.bounds.center
+            : transform.position;
+        fumaca.transform.position = posicaoMundo + Vector3.up * alturaFumacaRuim;
+        // O cone do Particle System emite no +Z local; rotacionar -90 em X faz subir.
+        fumaca.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+
+        ParticleSystem ps = fumaca.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = false;
+        main.duration = 3f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.26f, 0.52f);
+        main.startColor = Color.white;
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.maxParticles = 90;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.gravityModifier = -0.015f;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 14f;
+
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 20f;
+        shape.radius = 0.3f;
+        shape.radiusThickness = 0.6f;
+
+        var velocity = ps.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.space = ParticleSystemSimulationSpace.World;
+        velocity.x = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+        velocity.y = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+        velocity.z = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        AnimationCurve curvaTamanho = new AnimationCurve(
+            new Keyframe(0f, 0.35f),
+            new Keyframe(0.35f, 0.85f),
+            new Keyframe(1f, 1.35f));
+        size.size = new ParticleSystem.MinMaxCurve(1f, curvaTamanho);
+
+        var color = ps.colorOverLifetime;
+        color.enabled = true;
+        Gradient gradiente = new Gradient();
+        gradiente.SetKeys(
+            new[]
+            {
+                new GradientColorKey(Color.white, 0f),
+                new GradientColorKey(Color.white, 1f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(0f, 0f),
+                new GradientAlphaKey(0.85f, 0.25f),
+                new GradientAlphaKey(0.5f, 0.65f),
+                new GradientAlphaKey(0f, 1f)
+            });
+        color.color = new ParticleSystem.MinMaxGradient(gradiente);
+
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = 0.18f;
+        noise.frequency = 0.35f;
+        noise.scrollSpeed = 0.22f;
+        noise.quality = ParticleSystemNoiseQuality.Low;
+
+        ParticleSystemRenderer renderer = fumaca.GetComponent<ParticleSystemRenderer>();
+        Material material = materialFumacaRuim;
+        if (material == null)
+        {
+            Shader shader = Shader.Find("Custom/FumacaPocaoRuim");
+            if (shader != null) material = new Material(shader);
+        }
+        if (material != null) renderer.material = material;
+        renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        renderer.sortingFudge = 10f;
+
+        return ps;
+    }
+
     public void RestaurarEstado(List<IngredientBase> ings, bool fervendo, float tempoFervendo, bool pronta, PotionType tipoPronta)
     {
         foreach (IngredientBase old in ingredientesDentro)
@@ -459,5 +654,16 @@ public class Caldeirao : MonoBehaviour, IInteractable, IProgressAction
         }
 
         AtualizarCorLiquido(potionPronta ? potionProntaTipo : PotionType.None);
+
+        if (potionPronta && potionProntaTipo == PotionType.Failed)
+        {
+            DefinirBolhasAtivas(false);
+            AtivarFumacaRuim();
+        }
+        else
+        {
+            DefinirBolhasAtivas(true);
+            PararFumacaRuim();
+        }
     }
 }

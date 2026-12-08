@@ -6,5 +6,6 @@ public enum PotionType
     Poison,
     Invisibility,
     Cure,
-    Fast
+    Fast,
+    Failed // mistura de dois ingredientes iguais: poção estragada, não pode ser usada/entregue
 }

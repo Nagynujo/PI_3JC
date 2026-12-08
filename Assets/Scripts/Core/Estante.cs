@@ -288,6 +288,8 @@ public class Estante : MonoBehaviour, IInteractable
     /// <summary>Mesma regra usada pela DeliveryStation pra saber se é uma poção pronta.</summary>
     public static bool EhPocaoEngarrafada(IngredientBase item)
     {
+        // A poção estragada conta como poção engarrafada para poder ser guardada
+        // (senão ela ficaria presa na mão), mas não é aceita em pedidos/eventos.
         return item != null && item.estaEngarrafada && item.potionType != PotionType.None;
     }
 
