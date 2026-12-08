@@ -21,7 +21,10 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Vector3 handLocalOffset = new Vector3(0f, -0.15f, 0.62f);
 
     public IngredientBase HeldIngredient { get; private set; }
-    public bool SegurandoPocao => HeldIngredient != null && HeldIngredient.estaEngarrafada && HeldIngredient.potionType != PotionType.None;
+    public bool SegurandoPocao => HeldIngredient != null
+        && HeldIngredient.estaEngarrafada
+        && HeldIngredient.potionType != PotionType.None
+        && HeldIngredient.potionType != PotionType.Failed;
     public bool PertoDaEntrega => currentInteractable is DeliveryStation;
     public bool EstaInvisivel => invisibilidadeTimer > 0f;
     public Transform HandSlotTransform => handSlot;
@@ -192,12 +195,9 @@ public class PlayerController : MonoBehaviour
 
         PotionType tipo = HeldIngredient.potionType;
 
+        // Poção estragada não pode ser usada; não mostramos aviso para ela.
         if (tipo == PotionType.Failed)
-        {
-            promptUI?.MostrarAvisoPocaoErrada();
-            Debug.Log("Essa poção estragada não pode ser usada");
             return;
-        }
 
         if (tipo == PotionType.Invisibility)
         {

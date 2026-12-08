@@ -45,7 +45,6 @@ public class DeliveryStation : MonoBehaviour, IInteractable
         if (held.potionType == PotionType.Failed)
         {
             Debug.Log("Essa poção estragada não pode ser entregue");
-            player.MostrarAvisoPocaoErrada();
             return;
         }
 
